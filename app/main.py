@@ -1,0 +1,164 @@
+from typing import Optional
+
+from fastapi import FastAPI, Query, HTTPException, Depends
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from pydantic import BaseModel, Field
+
+from app.restaurant_service import search_restaurants
+from app.auth_service import (
+    create_user,
+    login_user,
+    get_user_from_token,
+)
+
+
+app = FastAPI(
+    title="Twiggy Genie API",
+    description="AI-powered food ordering platform",
+    version="1.0.0"
+)
+
+security = HTTPBearer(auto_error=False)
+
+
+class SignupRequest(BaseModel):
+    name: str
+    email: str
+    password: str = Field(min_length=8)
+    city: str
+    diet: str
+    allergens: list[str] = []
+    budget: int = Field(default=500, ge=0)
+    address: Optional[str] = None
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class EvalTokenRequest(BaseModel):
+    diet: str
+    allergens: list[str] = []
+    city: str
+    budget: int = Field(default=500, ge=0)
+
+
+def get_current_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
+):
+    if credentials is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Bearer token required",
+        )
+
+    user = get_user_from_token(credentials.credentials)
+
+    if not user:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired token",
+        )
+
+    return user
+
+
+@app.get("/")
+def home():
+    return {
+        "message": "Welcome to Twiggy Genie!",
+        "status": "running"
+    }
+
+
+@app.get("/health")
+def health():
+    return {"status": "healthy"}
+
+
+@app.post("/api/signup")
+def signup(data: SignupRequest):
+    try:
+        return create_user(
+            name=data.name,
+            email=data.email,
+            password=data.password,
+            city=data.city,
+            diet=data.diet.lower(),
+            allergens=data.allergens,
+            budget=data.budget,
+            address=data.address,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.post("/api/login")
+def login(data: LoginRequest):
+    try:
+        return login_user(
+            email=data.email,
+            password=data.password,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=401, detail=str(error))
+
+
+
+@app.post("/api/eval/token")
+def create_eval_token(data: EvalTokenRequest):
+    try:
+        result = create_user(
+            name="Evaluation User",
+            email=f"eval_{__import__('secrets').token_hex(12)}@twiggy.local",
+            password=__import__('secrets').token_urlsafe(24),
+            city=data.city,
+            diet=data.diet.lower(),
+            allergens=data.allergens,
+            budget=data.budget,
+        )
+
+        return {"token": result["token"]}
+
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+
+@app.get("/api/me")
+def my_profile(user=Depends(get_current_user)):
+    return {"user": user}
+
+
+@app.get("/api/restaurants")
+def get_restaurants(
+    city: Optional[str] = None,
+    cuisine: Optional[str] = None,
+    diet: str = "veg",
+    allergens: Optional[str] = None,
+    max_price: Optional[float] = Query(default=None, ge=0),
+    min_rating: Optional[float] = Query(default=None, ge=0, le=5),
+):
+    try:
+        allergen_list = (
+            [item.strip() for item in allergens.split(",") if item.strip()]
+            if allergens else []
+        )
+
+        results = search_restaurants(
+            city=city,
+            cuisine=cuisine,
+            diet=diet.lower(),
+            allergens=allergen_list,
+            max_price=max_price,
+            min_rating=min_rating,
+        )
+
+        return {
+            "count": len(results),
+            "restaurants": results,
+        }
+
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
