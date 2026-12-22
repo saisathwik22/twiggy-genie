@@ -20,6 +20,13 @@ from app.auth_service import (
 )
 
 
+from app.order_tracking_service import (
+    track_order,
+    cancel_order,
+    advance_order_status,
+)
+
+
 app = FastAPI(
     title="Twiggy Genie API",
     description="AI-powered food ordering platform",
@@ -64,6 +71,9 @@ class PlaceOrderRequest(BaseModel):
 
 class AddressRequest(BaseModel):
     address: str = Field(min_length=5)
+
+class OrderIdRequest(BaseModel):
+    order_id: int = Field(gt=0)
 
 def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
@@ -279,5 +289,39 @@ def order_placement(
             confirmation_id=data.confirmation_id,
             confirm_over_2000=data.confirm_over_2000,
         )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+
+@app.get("/api/orders/{order_id}")
+def get_order_tracking(
+    order_id: int,
+    user=Depends(get_current_user),
+):
+    try:
+        return track_order(user["id"], order_id)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.post("/api/orders/{order_id}/cancel")
+def cancel_user_order(
+    order_id: int,
+    user=Depends(get_current_user),
+):
+    try:
+        return cancel_order(user["id"], order_id)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.post("/api/orders/{order_id}/advance")
+def advance_user_order(
+    order_id: int,
+    user=Depends(get_current_user),
+):
+    try:
+        return advance_order_status(user["id"], order_id)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
