@@ -1,5 +1,9 @@
 from typing import Optional
 
+from app.cart_service import add_to_cart, view_cart
+
+from app.menu_service import get_menu
+
 from fastapi import FastAPI, Query, HTTPException, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
@@ -43,6 +47,10 @@ class EvalTokenRequest(BaseModel):
     city: str
     budget: int = Field(default=500, ge=0)
 
+
+class AddToCartRequest(BaseModel):
+    dish_id: str
+    quantity: int = Field(ge=1, le=20)
 
 def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
@@ -162,3 +170,55 @@ def get_restaurants(
 
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
+
+
+
+@app.get("/api/restaurants/{restaurant_id}/menu")
+def restaurant_menu(
+    restaurant_id: str,
+    diet: str = "veg",
+    allergens: Optional[str] = None,
+):
+    try:
+        allergen_list = (
+            [item.strip() for item in allergens.split(",") if item.strip()]
+            if allergens else []
+        )
+
+        result = get_menu(
+            restaurant_id=restaurant_id,
+            diet=diet,
+            allergens=allergen_list,
+        )
+
+        if result is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Restaurant not found",
+            )
+
+        return result
+
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+
+@app.post("/api/cart/items")
+def add_cart_item(
+    data: AddToCartRequest,
+    user=Depends(get_current_user),
+):
+    try:
+        return add_to_cart(
+            user_id=user["id"],
+            dish_id=data.dish_id,
+            quantity=data.quantity,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.get("/api/cart")
+def get_user_cart(user=Depends(get_current_user)):
+    return view_cart(user["id"])
