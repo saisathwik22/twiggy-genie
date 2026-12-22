@@ -2,6 +2,10 @@ from typing import Optional
 
 from app.cart_service import add_to_cart, view_cart
 
+from app.order_service import preview_order, place_order
+
+from app.database import get_connection
+
 from app.menu_service import get_menu
 
 from fastapi import FastAPI, Query, HTTPException, Depends
@@ -51,6 +55,15 @@ class EvalTokenRequest(BaseModel):
 class AddToCartRequest(BaseModel):
     dish_id: str
     quantity: int = Field(ge=1, le=20)
+
+
+class PlaceOrderRequest(BaseModel):
+    confirmation_id: str
+    confirm_over_2000: bool = False
+
+
+class AddressRequest(BaseModel):
+    address: str = Field(min_length=5)
 
 def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
@@ -222,3 +235,49 @@ def add_cart_item(
 @app.get("/api/cart")
 def get_user_cart(user=Depends(get_current_user)):
     return view_cart(user["id"])
+
+
+@app.put("/api/me/address")
+def update_delivery_address(
+    data: AddressRequest,
+    user=Depends(get_current_user),
+):
+    conn = get_connection()
+
+    try:
+        conn.execute(
+            "UPDATE users SET address = ? WHERE id = ?",
+            (data.address, user["id"]),
+        )
+        conn.commit()
+
+        return {
+            "message": "Delivery address updated successfully",
+            "address": data.address,
+        }
+
+    finally:
+        conn.close()
+
+
+@app.post("/api/orders/preview")
+def order_preview(user=Depends(get_current_user)):
+    try:
+        return preview_order(user["id"])
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.post("/api/orders/place")
+def order_placement(
+    data: PlaceOrderRequest,
+    user=Depends(get_current_user),
+):
+    try:
+        return place_order(
+            user_id=user["id"],
+            confirmation_id=data.confirmation_id,
+            confirm_over_2000=data.confirm_over_2000,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
