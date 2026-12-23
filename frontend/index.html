@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Twiggy Genie — Your AI Food Companion</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/app.js" defer></script>
+</head>
+<body>
+
+<div id="authScreen" class="auth-screen">
+    <div class="auth-card">
+        <div class="brand-logo">T<span>G</span></div>
+        <h1>Welcome to Twiggy Genie</h1>
+        <p>Your personal AI food ordering companion.</p>
+
+        <div class="auth-tabs">
+            <button type="button" id="loginTab" class="auth-tab active">Login</button>
+            <button type="button" id="signupTab" class="auth-tab">Sign up</button>
+        </div>
+
+        <form id="authForm">
+            <div id="nameField" class="form-field hidden">
+                <label for="name">Full name</label>
+                <input id="name" type="text" autocomplete="name">
+            </div>
+
+            <div class="form-field">
+                <label for="email">Email</label>
+                <input id="email" type="email" autocomplete="email" required>
+            </div>
+
+            <div class="form-field">
+                <label for="password">Password</label>
+                <input id="password" type="password" minlength="8" autocomplete="current-password" required>
+            </div>
+
+            <div id="signupFields" class="hidden">
+                <div class="form-field">
+                    <label for="city">City</label>
+                    <input id="city" type="text" placeholder="e.g. Hyderabad">
+                </div>
+
+                <div class="form-field">
+                    <label for="diet">Diet preference</label>
+                    <select id="diet">
+                        <option value="veg">Vegetarian</option>
+                        <option value="nonveg">Non-vegetarian</option>
+                        <option value="jain">Jain</option>
+                        <option value="eggetarian">Eggetarian</option>
+                    </select>
+                </div>
+
+                <div class="form-field">
+                    <label for="allergens">Allergies (comma-separated)</label>
+                    <input id="allergens" type="text" placeholder="e.g. peanuts, dairy">
+                </div>
+
+                <div class="form-field">
+                    <label for="budget">Default budget (₹)</label>
+                    <input id="budget" type="number" min="0" value="500">
+                </div>
+
+                <div class="form-field">
+                    <label for="address">Delivery address</label>
+                    <input id="address" type="text" placeholder="Your delivery address">
+                </div>
+            </div>
+
+            <p id="authError" class="auth-error" role="alert"></p>
+            <button id="authSubmit" class="primary-btn" type="submit">Login</button>
+        </form>
+    </div>
+</div>
+
+<div id="appShell" class="app-shell hidden">
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-logo">T<span>G</span></div>
+            <div>
+                <h1>Twiggy Genie</h1>
+                <p>Your food companion</p>
+            </div>
+        </div>
+
+        <button id="newChatBtn" class="new-chat-btn">＋ New conversation</button>
+
+        <div class="sidebar-bottom">
+            <div class="assistant-status">
+                <span class="status-dot"></span>
+                <span>Assistant workspace</span>
+            </div>
+            <div class="user-summary">
+                <strong id="sidebarUserName">User</strong>
+                <span id="sidebarUserCity"></span>
+            </div>
+            <button id="logoutBtn" class="logout-btn">Log out</button>
+        </div>
+    </aside>
+
+    <main class="chat-panel">
+        <header class="chat-header">
+            <div>
+                <h2>Food assistant</h2>
+                <p>Let's find something delicious.</p>
+            </div>
+                <span class="header-badge">Twiggy Genie</span>
+        </header>
+
+        <section id="chatArea" class="chat-area">
+            <div class="welcome-section">
+                <div class="welcome-icon">✦</div>
+                <h2>What are you craving today?</h2>
+                <p>Tell Twiggy Genie what you'd like to eat.</p>
+
+                <div class="suggestion-grid">
+                    <button class="suggestion-card" data-message="Find vegetarian food under ₹300">
+                        <span>🥗</span>
+                        <strong>Something healthy</strong>
+                        <small>Vegetarian options under ₹300</small>
+                    </button>
+                    <button class="suggestion-card" data-message="Find popular restaurants near me">
+                        <span>⭐</span>
+                        <strong>Popular restaurants</strong>
+                        <small>Explore highly rated places</small>
+                    </button>
+                    <button class="suggestion-card" data-message="Show me the menu">
+                        <span>🍽️</span>
+                        <strong>Explore menus</strong>
+                        <small>Discover dishes to order</small>
+                    </button>
+                    <button class="suggestion-card" data-message="Help me order dinner">
+                        <span>🛵</span>
+                        <strong>Order dinner</strong>
+                        <small>Let's plan your meal</small>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <form id="chatForm" class="chat-input-area">
+            <input
+                id="messageInput"
+                type="text"
+                placeholder="Chat assistant integration is coming next..."
+                autocomplete="off"
+                disabled
+            >
+            <button id="sendBtn" type="submit" disabled>➤</button>
+        </form>
+    </main>
+
+    <aside class="cart-panel">
+        <div class="cart-header">
+            <div>
+                <h2>Your cart</h2>
+                <p>Live order summary</p>
+            </div>
+            <span class="cart-icon">🛒</span>
+        </div>
+
+        <div id="cartContent" class="cart-content">
+            <div class="empty-cart">
+                <span>🛍️</span>
+                <h3>Your cart is empty</h3>
+                <p>Your selected dishes will appear here.</p>
+            </div>
+        </div>
+
+        <div class="cart-footer">
+            <div class="cart-total-row">
+                <span>Total</span>
+                <strong id="cartTotal">₹0</strong>
+            </div>
+            <p id="cartBudget"></p>
+        </div>
+    </aside>
+</div>
+
+</body>
+</html>

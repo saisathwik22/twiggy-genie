@@ -1,5 +1,10 @@
 from typing import Optional
 
+from fastapi import FastAPI, Query, HTTPException, Depends
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
+
 from app.cart_service import add_to_cart, view_cart
 
 from app.order_service import preview_order, place_order
@@ -114,12 +119,12 @@ def get_current_user(
     return user
 
 
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+
+
 @app.get("/")
 def home():
-    return {
-        "message": "Welcome to Twiggy Genie!",
-        "status": "running"
-    }
+    return FileResponse(FRONTEND_DIR / "index.html")
 
 
 @app.get("/health")
@@ -347,4 +352,11 @@ def advance_user_order(
 
 
 # Mount the MCP Streamable HTTP server
+
+app.mount(
+    "/static",
+    StaticFiles(directory=FRONTEND_DIR),
+    name="static",
+)
+
 app.mount("/mcp", mcp_app)
