@@ -205,3 +205,34 @@ function escapeHTML(value) {
 }
 
 setAuthMode("login");
+
+
+
+// THEME MANAGEMENT
+
+const themeToggle = document.getElementById("themeToggle");
+const themeIcon = document.getElementById("themeIcon");
+const themeLabel = document.getElementById("themeLabel");
+
+function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+
+    const isDark = theme === "dark";
+
+    themeIcon.textContent = isDark ? "🌙" : "☀️";
+    themeLabel.textContent = isDark ? "Dark mode" : "Light mode";
+
+    localStorage.setItem("twiggy-theme", theme);
+}
+
+// Load saved theme, default to light mode.
+const savedTheme = localStorage.getItem("twiggy-theme") || "light";
+applyTheme(savedTheme);
+
+// Switch theme when clicked.
+themeToggle.addEventListener("click", () => {
+    const currentTheme = document.documentElement.dataset.theme;
+    const nextTheme = currentTheme === "dark" ? "light" : "dark";
+
+    applyTheme(nextTheme);
+});
