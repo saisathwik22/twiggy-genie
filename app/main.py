@@ -26,11 +26,30 @@ from app.order_tracking_service import (
     advance_order_status,
 )
 
+from contextlib import asynccontextmanager
+
+from app.mcp_server import mcp
+
+
+# Create MCP application
+mcp_app = mcp.streamable_http_app(
+    streamable_http_path="/",
+    stateless_http=True,
+)
+
+
+# Manage MCP lifecycle through FastAPI
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with mcp_app.router.lifespan_context(mcp_app):
+        yield
+
 
 app = FastAPI(
     title="Twiggy Genie API",
     description="AI-powered food ordering platform",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan,
 )
 
 security = HTTPBearer(auto_error=False)
@@ -325,3 +344,7 @@ def advance_user_order(
         return advance_order_status(user["id"], order_id)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
+
+
+# Mount the MCP Streamable HTTP server
+app.mount("/mcp", mcp_app)
