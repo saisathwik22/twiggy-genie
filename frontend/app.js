@@ -117,7 +117,11 @@ authForm.addEventListener("submit", async (event) => {
 
         showApplication();
 
-        await loadCart();
+        await Promise.all([
+            loadCart(),
+            loadRestaurants()
+        ]);
+
     } catch (error) {
         authError.textContent = error.message;
     } finally {
@@ -235,4 +239,301 @@ themeToggle.addEventListener("click", () => {
     const nextTheme = currentTheme === "dark" ? "light" : "dark";
 
     applyTheme(nextTheme);
+});
+
+
+
+// RESTAURANT DISCOVERY
+
+async function loadRestaurants() {
+    const message = document.getElementById("restaurantMessage");
+    const grid = document.getElementById("restaurantGrid");
+    const count = document.getElementById("restaurantCount");
+
+    message.textContent = "Finding restaurants for you...";
+    grid.innerHTML = "";
+    count.textContent = "Loading...";
+
+    try {
+        const params = new URLSearchParams();
+
+        if (currentUser.city) {
+            params.set("city", currentUser.city);
+        }
+
+        params.set("diet", currentUser.diet || "veg");
+
+        let allergens = [];
+        try {
+            allergens = Array.isArray(currentUser.allergens)
+                ? currentUser.allergens
+                : JSON.parse(currentUser.allergens || "[]");
+        } catch {
+            allergens = [];
+        }
+
+        if (allergens.length > 0) {
+            params.set("allergens", allergens.join(","));
+        }
+
+        const cuisine = document.getElementById("cuisineFilter").value.trim();
+        const maxPrice = document.getElementById("priceFilter").value;
+        const minRating = document.getElementById("ratingFilter").value;
+
+        if (cuisine) params.set("cuisine", cuisine);
+        if (maxPrice) params.set("max_price", maxPrice);
+        if (minRating) params.set("min_rating", minRating);
+
+        const result = await apiRequest(
+            `/api/restaurants?${params.toString()}`
+        );
+
+        const restaurants = result.restaurants || [];
+
+        count.textContent = `${restaurants.length} found`;
+
+        if (restaurants.length === 0) {
+            message.textContent =
+                "No matching restaurants found. Try changing your filters.";
+            return;
+        }
+
+        message.textContent = "";
+
+        grid.innerHTML = restaurants.map(restaurant => {
+            const isOpen = restaurant.is_open;
+
+            return `
+                <article class="restaurant-card">
+                    <div class="restaurant-card-top">
+                        <div>
+                            <h3>${escapeHTML(restaurant.name)}</h3>
+                            <p class="restaurant-cuisine">
+                                ${escapeHTML(restaurant.cuisine)}
+                                · ${escapeHTML(restaurant.city)}
+                            </p>
+                        </div>
+
+                        <span class="restaurant-rating">
+                            ★ ${Number(restaurant.rating).toFixed(1)}
+                        </span>
+                    </div>
+
+                    <div class="restaurant-meta">
+                        <span>${escapeHTML(restaurant.price_band)} price</span>
+                        <span>
+                            ${restaurant.matching_dish_count} matching dishes
+                        </span>
+                    </div>
+
+                    <div class="restaurant-card-bottom">
+                        <div class="restaurant-price">
+                            From ₹${Number(restaurant.lowest_dish_price).toFixed(0)}
+                            <small>Starting dish price</small>
+                            <small class="${isOpen ? "restaurant-open" : "restaurant-closed"}">
+                                ${isOpen ? "● Open now" : "● Currently closed"}
+                            </small>
+                        </div>
+
+                        <button
+                            class="view-menu-btn"
+                            data-restaurant-id="${escapeHTML(restaurant.id)}"
+                            ${!isOpen ? "disabled" : ""}
+                        >
+                            View menu →
+                        </button>
+                    </div>
+                </article>
+            `;
+        }).join("");
+
+    } catch (error) {
+        count.textContent = "Unavailable";
+        message.textContent =
+            `Could not load restaurants: ${error.message}`;
+    }
+}
+
+// Apply filters when the user clicks Find food.
+document.getElementById("searchRestaurantsBtn")
+    .addEventListener("click", loadRestaurants);
+
+
+
+    // RESTAURANT MENU
+
+const restaurantGrid = document.getElementById("restaurantGrid");
+const menuSection = document.getElementById("menuSection");
+
+restaurantGrid.addEventListener("click", async (event) => {
+    const button = event.target.closest(".view-menu-btn");
+
+    if (!button || button.disabled) return;
+
+    const restaurantId = button.dataset.restaurantId;
+
+    await loadRestaurantMenu(restaurantId);
+});
+
+async function loadRestaurantMenu(restaurantId) {
+    const menuMessage = document.getElementById("menuMessage");
+    const menuGrid = document.getElementById("menuGrid");
+
+    menuSection.classList.remove("hidden");
+
+    document.querySelector(".discovery-heading").classList.add("hidden");
+    document.querySelector(".restaurant-filters").classList.add("hidden");
+    document.getElementById("restaurantMessage").classList.add("hidden");
+    restaurantGrid.classList.add("hidden");
+
+    menuMessage.textContent = "Loading menu...";
+    menuGrid.innerHTML = "";
+
+    try {
+        const params = new URLSearchParams();
+
+        params.set("diet", currentUser.diet || "veg");
+
+        let allergens = [];
+
+        try {
+            allergens = Array.isArray(currentUser.allergens)
+                ? currentUser.allergens
+                : JSON.parse(currentUser.allergens || "[]");
+        } catch {
+            allergens = [];
+        }
+
+        if (allergens.length > 0) {
+            params.set("allergens", allergens.join(","));
+        }
+
+        const result = await apiRequest(
+            `/api/restaurants/${encodeURIComponent(restaurantId)}/menu?${params.toString()}`
+        );
+
+        const restaurant = result.restaurant;
+
+        document.getElementById("menuRestaurantName").textContent =
+            restaurant.name;
+
+        document.getElementById("menuRestaurantInfo").textContent =
+            `${restaurant.cuisine} · ${restaurant.city} · ★ ${Number(restaurant.rating).toFixed(1)}`;
+
+        if (!restaurant.is_open) {
+            menuMessage.textContent =
+                "This restaurant is currently closed.";
+            return;
+        }
+
+        const dishes = result.menu || [];
+
+        if (dishes.length === 0) {
+            menuMessage.textContent =
+                "No dishes match your dietary preferences.";
+            return;
+        }
+
+        menuMessage.textContent = `${dishes.length} dishes available`;
+
+        menuGrid.innerHTML = dishes.map(dish => `
+            <article class="menu-card">
+                <h3>${escapeHTML(dish.name)}</h3>
+
+                <div class="menu-tags">
+                    <span class="menu-tag">
+                        ${escapeHTML(dish.veg_type)}
+                    </span>
+
+                    <span class="menu-tag">
+                        ★ ${Number(dish.rating).toFixed(1)}
+                    </span>
+
+                    <span class="menu-tag">
+                        ${dish.prep_minutes} min
+                    </span>
+
+                    <span class="menu-tag">
+                        Spice level ${dish.spice_level}
+                    </span>
+
+                    ${dish.jain_friendly
+                        ? '<span class="menu-tag">Jain friendly</span>'
+                        : ""
+                    }
+
+                    <span class="menu-tag">
+                        Allergens: ${escapeHTML(
+                            (dish.allergens || []).join(", ") || "None listed"
+                        )}
+                    </span>
+                </div>
+
+                <div class="menu-card-bottom">
+                    <span class="menu-price">
+                        ₹${Number(dish.price).toFixed(0)}
+                    </span>
+
+                    <button
+                        class="add-to-cart-btn"
+                        data-dish-id="${escapeHTML(dish.id)}"
+                    >
+                        + Add to cart
+                    </button>
+                </div>
+            </article>
+        `).join("");
+
+    } catch (error) {
+        menuMessage.textContent =
+            `Could not load menu: ${error.message}`;
+    }
+}
+
+// Return to restaurant discovery.
+document.getElementById("backToRestaurantsBtn")
+    .addEventListener("click", () => {
+        menuSection.classList.add("hidden");
+
+        document.querySelector(".discovery-heading").classList.remove("hidden");
+        document.querySelector(".restaurant-filters").classList.remove("hidden");
+        document.getElementById("restaurantMessage").classList.remove("hidden");
+        restaurantGrid.classList.remove("hidden");
+    });
+
+
+
+// ADD DISH TO CART
+document.getElementById("menuGrid").addEventListener("click", async (event) => {
+    const button = event.target.closest(".add-to-cart-btn");
+
+    if (!button || button.disabled) return;
+
+    const dishId = button.dataset.dishId;
+
+    button.disabled = true;
+    button.textContent = "Adding...";
+
+    try {
+        await apiRequest("/api/cart/items", {
+            method: "POST",
+            body: JSON.stringify({
+                dish_id: dishId,
+                quantity: 1
+            }),
+        });
+
+        await loadCart();
+
+        button.textContent = "✓ Added";
+        document.getElementById("menuMessage").textContent =
+            "Dish added to your cart successfully!";
+
+    } catch (error) {
+        button.textContent = "Try again";
+        document.getElementById("menuMessage").textContent =
+            `Could not add dish: ${error.message}`;
+    } finally {
+        button.disabled = false;
+    }
 });

@@ -113,34 +113,84 @@
         </header>
 
         <section id="chatArea" class="chat-area">
-            <div class="welcome-section">
-                <div class="welcome-icon">✦</div>
-                <h2>What are you craving today?</h2>
-                <p>Tell Twiggy Genie what you'd like to eat.</p>
-
-                <div class="suggestion-grid">
-                    <button class="suggestion-card" data-message="Find vegetarian food under ₹300">
-                        <span>🥗</span>
-                        <strong>Something healthy</strong>
-                        <small>Vegetarian options under ₹300</small>
-                    </button>
-                    <button class="suggestion-card" data-message="Find popular restaurants near me">
-                        <span>⭐</span>
-                        <strong>Popular restaurants</strong>
-                        <small>Explore highly rated places</small>
-                    </button>
-                    <button class="suggestion-card" data-message="Show me the menu">
-                        <span>🍽️</span>
-                        <strong>Explore menus</strong>
-                        <small>Discover dishes to order</small>
-                    </button>
-                    <button class="suggestion-card" data-message="Help me order dinner">
-                        <span>🛵</span>
-                        <strong>Order dinner</strong>
-                        <small>Let's plan your meal</small>
+            
+            <div class="discovery-section">
+            
+                <div class="discovery-heading">
+                    <div>
+                        <span class="section-eyebrow">YOUR FOOD DESTINATION</span>
+                        <h2>Discover restaurants</h2>
+                        <p>Find something delicious for your next meal.</p>
+                    </div>
+                    <div class="discovery-count" id="restaurantCount">
+                        Finding restaurants...
+                    </div>
+                </div>
+            
+                <div class="restaurant-filters">
+                    <div class="filter-field">
+                        <label for="cuisineFilter">Cuisine</label>
+                        <input
+                            id="cuisineFilter"
+                            type="text"
+                            placeholder="e.g. Indian, Chinese"
+                        >
+                    </div>
+                
+                    <div class="filter-field">
+                        <label for="priceFilter">Max dish price</label>
+                        <input
+                            id="priceFilter"
+                            type="number"
+                            min="0"
+                            placeholder="e.g. 300"
+                        >
+                    </div>
+                
+                    <div class="filter-field">
+                        <label for="ratingFilter">Minimum rating</label>
+                        <select id="ratingFilter">
+                            <option value="">Any rating</option>
+                            <option value="3">3+ stars</option>
+                            <option value="4">4+ stars</option>
+                            <option value="4.5">4.5+ stars</option>
+                        </select>
+                    </div>
+                
+                    <button id="searchRestaurantsBtn" class="filter-btn">
+                        Find food
                     </button>
                 </div>
+            
+                <div id="restaurantMessage" class="restaurant-message">
+                    Loading restaurants...
+                </div>
+            
+                <div id="restaurantGrid" class="restaurant-grid"></div>
+
+                    <!-- RESTAURANT MENU -->
+                    <div id="menuSection" class="menu-section hidden">
+                    
+                        <div class="menu-heading">
+                            <div>
+                                <span class="section-eyebrow">RESTAURANT MENU</span>
+                                <h2 id="menuRestaurantName">Restaurant name</h2>
+                                <p id="menuRestaurantInfo"></p>
+                            </div>
+                        
+                            <button id="backToRestaurantsBtn" class="back-btn">
+                                ← Back to restaurants
+                            </button>
+                        </div>
+                    
+                        <div id="menuMessage" class="restaurant-message"></div>
+                    
+                        <div id="menuGrid" class="menu-grid"></div>
+                    
+                    </div>
+            
             </div>
+
         </section>
 
         <form id="chatForm" class="chat-input-area">
