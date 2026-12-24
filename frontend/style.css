@@ -1216,3 +1216,176 @@ html[data-theme="dark"] .restaurant-filters {
         grid-template-columns: 1fr;
     }
 }
+
+
+/* CART QUANTITY MANAGEMENT */
+
+.cart-quantity-controls {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 10px;
+}
+
+.quantity-btn {
+    width: 27px;
+    height: 27px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--background);
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.quantity-btn:hover:not(:disabled) {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+.quantity-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.cart-quantity-controls > span {
+    min-width: 16px;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.remove-cart-btn {
+    margin-left: 5px;
+    padding: 5px 8px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #dc554d;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.remove-cart-btn:hover {
+    background: rgba(220, 85, 77, 0.1);
+}
+
+
+
+/* REVIEW ORDER BUTTON */
+.review-order-btn {
+    width: 100%;
+    margin-top: 16px;
+    padding: 13px 16px;
+    border: none;
+    border-radius: 10px;
+    background: var(--primary);
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.review-order-btn:hover:not(:disabled) {
+    background: var(--primary-dark);
+    transform: translateY(-1px);
+}
+
+.review-order-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+}
+
+
+
+/* ORDER REVIEW PANEL */
+.order-review-panel {
+    margin-top: 18px;
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+}
+
+.order-review-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.order-review-header h3 {
+    margin: 0;
+    color: var(--text);
+    font-size: 16px;
+}
+
+.order-review-items {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.order-review-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--text);
+    font-size: 13px;
+}
+
+.order-review-summary {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+}
+
+.order-review-summary > div {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    color: var(--text);
+    font-size: 13px;
+}
+
+.order-review-summary p {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.extra-confirmation {
+    margin-top: 14px;
+    padding: 12px;
+    border-radius: 9px;
+    background: var(--background);
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.extra-confirmation label {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+}
+
+.extra-confirmation input {
+    margin-top: 3px;
+    accent-color: var(--primary);
+}
+
+.confirmation-expiry {
+    margin: 12px 0;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.hidden {
+    display: none !important;
+}

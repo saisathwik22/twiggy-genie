@@ -113,9 +113,9 @@
         </header>
 
         <section id="chatArea" class="chat-area">
-            
+
             <div class="discovery-section">
-            
+
                 <div class="discovery-heading">
                     <div>
                         <span class="section-eyebrow">YOUR FOOD DESTINATION</span>
@@ -126,7 +126,7 @@
                         Finding restaurants...
                     </div>
                 </div>
-            
+
                 <div class="restaurant-filters">
                     <div class="filter-field">
                         <label for="cuisineFilter">Cuisine</label>
@@ -136,7 +136,7 @@
                             placeholder="e.g. Indian, Chinese"
                         >
                     </div>
-                
+
                     <div class="filter-field">
                         <label for="priceFilter">Max dish price</label>
                         <input
@@ -146,7 +146,7 @@
                             placeholder="e.g. 300"
                         >
                     </div>
-                
+
                     <div class="filter-field">
                         <label for="ratingFilter">Minimum rating</label>
                         <select id="ratingFilter">
@@ -156,39 +156,39 @@
                             <option value="4.5">4.5+ stars</option>
                         </select>
                     </div>
-                
+
                     <button id="searchRestaurantsBtn" class="filter-btn">
                         Find food
                     </button>
                 </div>
-            
+
                 <div id="restaurantMessage" class="restaurant-message">
                     Loading restaurants...
                 </div>
-            
+
                 <div id="restaurantGrid" class="restaurant-grid"></div>
 
                     <!-- RESTAURANT MENU -->
                     <div id="menuSection" class="menu-section hidden">
-                    
+
                         <div class="menu-heading">
                             <div>
                                 <span class="section-eyebrow">RESTAURANT MENU</span>
                                 <h2 id="menuRestaurantName">Restaurant name</h2>
                                 <p id="menuRestaurantInfo"></p>
                             </div>
-                        
+
                             <button id="backToRestaurantsBtn" class="back-btn">
                                 ← Back to restaurants
                             </button>
                         </div>
-                    
+
                         <div id="menuMessage" class="restaurant-message"></div>
-                    
+
                         <div id="menuGrid" class="menu-grid"></div>
-                    
+
                     </div>
-            
+
             </div>
 
         </section>
@@ -222,13 +222,59 @@
             </div>
         </div>
 
+
         <div class="cart-footer">
             <div class="cart-total-row">
                 <span>Total</span>
                 <strong id="cartTotal">₹0</strong>
             </div>
             <p id="cartBudget"></p>
+
+            <button id="reviewOrderBtn" class="review-order-btn" type="button" disabled>
+                Review Order →
+            </button>
         </div>
+
+
+        <div id="orderReviewPanel" class="order-review-panel hidden">
+            <div class="order-review-header">
+                <h3>Review your order</h3>
+                <button id="closeOrderReviewBtn" type="button" class="back-btn">
+                    ✕
+                </button>
+            </div>
+
+            <div id="orderReviewItems" class="order-review-items"></div>
+
+            <div class="order-review-summary">
+                <div>
+                    <span>Order total</span>
+                    <strong id="reviewTotal">₹0</strong>
+                </div>
+                <div>
+                    <span>Your budget</span>
+                    <strong id="reviewBudget">₹0</strong>
+                </div>
+                <p id="reviewBudgetMessage"></p>
+            </div>
+
+            <div id="extraConfirmationSection" class="extra-confirmation hidden">
+                <label>
+                    <input type="checkbox" id="confirmOver2000">
+                    I understand this order exceeds ₹2,000 and want to proceed.
+                </label>
+            </div>
+
+            <p class="confirmation-expiry">
+                Your order preview is valid for 10 minutes.
+            </p>
+
+            <button id="confirmOrderBtn" class="review-order-btn" type="button">
+                Confirm & Place Order
+            </button>
+        </div>
+
+
     </aside>
 </div>
 

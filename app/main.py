@@ -5,7 +5,12 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 
-from app.cart_service import add_to_cart, view_cart
+from app.cart_service import (
+    add_to_cart,
+    view_cart,
+    update_cart_item,
+    remove_cart_item,
+)
 
 from app.order_service import preview_order, place_order
 
@@ -85,6 +90,9 @@ class EvalTokenRequest(BaseModel):
 
 class AddToCartRequest(BaseModel):
     dish_id: str
+    quantity: int = Field(ge=1, le=20)
+
+class UpdateCartItemRequest(BaseModel):
     quantity: int = Field(ge=1, le=20)
 
 
@@ -269,6 +277,36 @@ def add_cart_item(
 @app.get("/api/cart")
 def get_user_cart(user=Depends(get_current_user)):
     return view_cart(user["id"])
+
+
+@app.put("/api/cart/items/{dish_id}")
+def update_cart_item_endpoint(
+    dish_id: str,
+    data: UpdateCartItemRequest,
+    user=Depends(get_current_user),
+):
+    try:
+        return update_cart_item(
+            user_id=user["id"],
+            dish_id=dish_id,
+            quantity=data.quantity,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.delete("/api/cart/items/{dish_id}")
+def remove_cart_item_endpoint(
+    dish_id: str,
+    user=Depends(get_current_user),
+):
+    try:
+        return remove_cart_item(
+            user_id=user["id"],
+            dish_id=dish_id,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
 
 
 @app.put("/api/me/address")

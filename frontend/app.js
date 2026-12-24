@@ -167,16 +167,35 @@ async function loadCart() {
     }
 }
 
+
+function syncMenuAddButtons(cart) {
+    const cartDishIds = new Set(
+        (cart.items || []).map(item => String(item.dish_id))
+    );
+
+    document.querySelectorAll(".add-to-cart-btn").forEach(button => {
+        const isInCart = cartDishIds.has(button.dataset.dishId);
+
+        button.textContent = isInCart ? "✓ Added" : "+ Add to cart";
+        button.disabled = isInCart;
+    });
+}
+
+
+
 function renderCart(cart) {
     const cartContent = document.getElementById("cartContent");
     const cartTotal = document.getElementById("cartTotal");
 
     const items = cart.items || [];
 
+    const reviewOrderBtn = document.getElementById("reviewOrderBtn");
+    reviewOrderBtn.disabled = items.length === 0;
+
     if (items.length === 0) {
         cartContent.innerHTML = `
             <div class="empty-cart">
-                <span>🛍️</span>
+                <span>🛒</span>
                 <h3>Your cart is empty</h3>
                 <p>Your selected dishes will appear here.</p>
             </div>
@@ -187,16 +206,55 @@ function renderCart(cart) {
                 <div class="cart-item-info">
                     <strong>${escapeHTML(item.dish_name)}</strong>
                     <small>
-                        ${item.quantity} × ₹${Number(item.unit_price).toFixed(2)}
+                        ₹${Number(item.unit_price).toFixed(2)} each
                     </small>
+
+                    <div class="cart-quantity-controls">
+                        <button
+                            class="quantity-btn"
+                            data-action="decrease"
+                            data-dish-id="${escapeHTML(item.dish_id)}"
+                            ${item.quantity <= 1 ? "disabled" : ""}
+                        >−</button>
+
+                        <span>${item.quantity}</span>
+
+                        <button
+                            class="quantity-btn"
+                            data-action="increase"
+                            data-dish-id="${escapeHTML(item.dish_id)}"
+                            ${item.quantity >= 20 ? "disabled" : ""}
+                        >+</button>
+
+                        <button
+                            class="remove-cart-btn"
+                            data-action="remove"
+                            data-dish-id="${escapeHTML(item.dish_id)}"
+                        >Remove</button>
+                    </div>
                 </div>
-                <strong>₹${Number(item.subtotal).toFixed(2)}</strong>
+
+                <strong>
+                    ₹${Number(item.subtotal).toFixed(2)}
+                </strong>
             </div>
         `).join("");
     }
 
-    cartTotal.textContent = `₹${Number(cart.total || 0).toFixed(2)}`;
+    cartTotal.textContent =
+        `₹${Number(cart.total || 0).toFixed(2)}`;
+
+    syncMenuAddButtons(cart);
+
+    // Keep an open order review panel synchronized with cart changes.
+    if (
+        currentOrderPreview &&
+        !document.getElementById("orderReviewPanel").classList.contains("hidden")
+    ) {
+        refreshOrderPreview();
+    }
 }
+
 
 function escapeHTML(value) {
     return String(value).replace(/[&<>"']/g, character => ({
@@ -534,6 +592,218 @@ document.getElementById("menuGrid").addEventListener("click", async (event) => {
         document.getElementById("menuMessage").textContent =
             `Could not add dish: ${error.message}`;
     } finally {
+        if (button.textContent !== "✓ Added") {
+            button.disabled = false;
+        }
+    }
+});
+
+
+
+// CART QUANTITY AND REMOVE CONTROLS
+
+document.getElementById("cartContent").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-action]");
+
+    if (!button) return;
+
+    const action = button.dataset.action;
+    const dishId = button.dataset.dishId;
+
+    button.disabled = true;
+
+    try {
+        if (action === "remove") {
+            const confirmed = window.confirm(
+                "Remove this dish from your cart?"
+            );
+
+            if (!confirmed) {
+                button.disabled = false;
+                return;
+            }
+
+            const updatedCart = await apiRequest(
+                `/api/cart/items/${encodeURIComponent(dishId)}`,
+                { method: "DELETE" }
+            );
+
+            renderCart(updatedCart);
+            return;
+        }
+
+        const quantityDisplay = button.parentElement.querySelector("span");
+        const currentQuantity = Number(quantityDisplay.textContent);
+
+        const newQuantity = action === "increase"
+            ? currentQuantity + 1
+            : currentQuantity - 1;
+
+        const updatedCart = await apiRequest(
+            `/api/cart/items/${encodeURIComponent(dishId)}`,
+            {
+                method: "PUT",
+                body: JSON.stringify({
+                    quantity: newQuantity
+                })
+            }
+        );
+
+        renderCart(updatedCart);
+
+    } catch (error) {
+        window.alert(`Cart update failed: ${error.message}`);
+        await loadCart();
+    }
+});
+
+
+
+
+
+
+let currentOrderPreview = null;
+
+function renderOrderPreview(preview) {
+    const panel = document.getElementById("orderReviewPanel");
+    const itemsContainer = document.getElementById("orderReviewItems");
+
+    itemsContainer.innerHTML = preview.items.map(item => `
+        <div class="order-review-item">
+            <span>
+                ${escapeHTML(item.dish_name)} × ${item.quantity}
+            </span>
+            <strong>₹${Number(item.subtotal).toFixed(2)}</strong>
+        </div>
+    `).join("");
+
+    document.getElementById("reviewTotal").textContent =
+        `₹${Number(preview.total).toFixed(2)}`;
+
+    document.getElementById("reviewBudget").textContent =
+        `₹${Number(preview.budget).toFixed(2)}`;
+
+    const budgetMessage = document.getElementById("reviewBudgetMessage");
+
+    budgetMessage.textContent = preview.over_budget
+        ? "⚠️ This order exceeds your preferred budget."
+        : "✓ This order is within your preferred budget.";
+
+    const extraSection = document.getElementById("extraConfirmationSection");
+    const extraCheckbox = document.getElementById("confirmOver2000");
+
+    extraSection.classList.toggle(
+        "hidden",
+        !preview.requires_extra_confirmation
+    );
+
+    extraCheckbox.checked = false;
+
+    panel.classList.remove("hidden");
+}
+
+
+async function refreshOrderPreview() {
+    try {
+        const preview = await apiRequest("/api/orders/preview", {
+            method: "POST"
+        });
+
+        currentOrderPreview = preview;
+        renderOrderPreview(preview);
+    } catch (error) {
+        currentOrderPreview = null;
+        document.getElementById("orderReviewPanel").classList.add("hidden");
+        window.alert(`Could not refresh order preview: ${error.message}`);
+    }
+}
+
+
+document.getElementById("reviewOrderBtn").addEventListener("click", async () => {
+    const button = document.getElementById("reviewOrderBtn");
+
+    button.disabled = true;
+    button.textContent = "Preparing your order...";
+
+    try {
+        const preview = await apiRequest("/api/orders/preview", {
+            method: "POST"
+        });
+
+        currentOrderPreview = preview;
+        renderOrderPreview(preview);
+
+    } catch (error) {
+        currentOrderPreview = null;
+        window.alert(`Could not prepare order: ${error.message}`);
+    } finally {
         button.disabled = false;
+        button.textContent = "Review Order →";
+    }
+});
+
+document.getElementById("closeOrderReviewBtn").addEventListener("click", () => {
+    document.getElementById("orderReviewPanel").classList.add("hidden");
+});
+
+
+
+document.getElementById("confirmOrderBtn").addEventListener("click", async () => {
+    const button = document.getElementById("confirmOrderBtn");
+
+    if (!currentOrderPreview) {
+        window.alert("Please generate a fresh order preview first.");
+        return;
+    }
+
+    const confirmOver2000 =
+        document.getElementById("confirmOver2000").checked;
+
+    if (
+        currentOrderPreview.requires_extra_confirmation &&
+        !confirmOver2000
+    ) {
+        window.alert(
+            "Please confirm that you understand this order exceeds ₹2,000."
+        );
+        return;
+    }
+
+    const confirmed = window.confirm(
+        `Place your order for ₹${Number(currentOrderPreview.total).toFixed(2)}?`
+    );
+
+    if (!confirmed) return;
+
+    button.disabled = true;
+    button.textContent = "Placing order...";
+
+    try {
+        const result = await apiRequest("/api/orders/place", {
+            method: "POST",
+            body: JSON.stringify({
+                confirmation_id: currentOrderPreview.confirmation_id,
+                confirm_over_2000: confirmOver2000
+            })
+        });
+
+        currentOrderPreview = null;
+
+        document.getElementById("orderReviewPanel").classList.add("hidden");
+
+        await loadCart();
+
+        window.alert(
+            `🎉 Order placed successfully!\n\n` +
+            `Order ID: ${result.order_id}\n` +
+            `Total: ₹${Number(result.total).toFixed(2)}\n` +
+            `Status: ${result.status}`
+        );
+
+    } catch (error) {
+        window.alert(`Order placement failed: ${error.message}`);
+    } finally {
+        button.disabled = false;
+        button.textContent = "Confirm & Place Order";
     }
 });

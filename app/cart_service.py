@@ -224,3 +224,105 @@ def view_cart(user_id):
 
     finally:
         conn.close()
+
+
+
+
+def update_cart_item(user_id, dish_id, quantity):
+    if quantity < 1 or quantity > 20:
+        raise ValueError("Quantity must be between 1 and 20")
+
+    conn = get_connection()
+
+    try:
+        cart = conn.execute(
+            """
+            SELECT id FROM carts
+            WHERE user_id = ? AND status = 'ACTIVE'
+            """,
+            (user_id,),
+        ).fetchone()
+
+        if not cart:
+            raise ValueError("Active cart not found")
+
+        item = conn.execute(
+            """
+            SELECT id FROM cart_items
+            WHERE cart_id = ? AND dish_id = ?
+            """,
+            (cart["id"], dish_id),
+        ).fetchone()
+
+        if not item:
+            raise ValueError("Dish not found in your cart")
+
+        conn.execute(
+            """
+            UPDATE cart_items
+            SET quantity = ?
+            WHERE id = ?
+            """,
+            (quantity, item["id"]),
+        )
+
+        conn.execute(
+            """
+            UPDATE carts
+            SET version = version + 1,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (cart["id"],),
+        )
+
+        conn.commit()
+
+        return view_cart(user_id)
+
+    finally:
+        conn.close()
+
+
+def remove_cart_item(user_id, dish_id):
+    conn = get_connection()
+
+    try:
+        cart = conn.execute(
+            """
+            SELECT id FROM carts
+            WHERE user_id = ? AND status = 'ACTIVE'
+            """,
+            (user_id,),
+        ).fetchone()
+
+        if not cart:
+            raise ValueError("Active cart not found")
+
+        cursor = conn.execute(
+            """
+            DELETE FROM cart_items
+            WHERE cart_id = ? AND dish_id = ?
+            """,
+            (cart["id"], dish_id),
+        )
+
+        if cursor.rowcount == 0:
+            raise ValueError("Dish not found in your cart")
+
+        conn.execute(
+            """
+            UPDATE carts
+            SET version = version + 1,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (cart["id"],),
+        )
+
+        conn.commit()
+
+        return view_cart(user_id)
+
+    finally:
+        conn.close()
