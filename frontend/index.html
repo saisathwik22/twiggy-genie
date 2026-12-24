@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Twiggy Genie — Your AI Food Companion</title>
     <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/lib/marked.umd.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
     <script src="/static/app.js" defer></script>
 </head>
 <body>
@@ -193,16 +195,45 @@
 
         </section>
 
-        <form id="chatForm" class="chat-input-area">
-            <input
-                id="messageInput"
-                type="text"
-                placeholder="Chat assistant integration is coming next..."
-                autocomplete="off"
-                disabled
-            >
-            <button id="sendBtn" type="submit" disabled>➤</button>
-        </form>
+
+        <div class="conversation-panel">
+
+            <div class="conversation-header">
+                <div>
+                    <span class="section-eyebrow">YOUR AI FOOD COMPANION</span>
+                    <h2>Ask Twiggy Genie</h2>
+                    <p>Find restaurants, explore menus, and discover your next favourite meal.</p>
+                </div>
+                <span class="assistant-status">
+                    <span class="status-dot"></span>
+                    AI assistant online
+                </span>
+            </div>
+
+            <div id="conversationMessages" class="conversation-messages">
+                <div class="assistant-message">
+                    Hi! I'm Twiggy Genie. Tell me what you're craving, and I'll help you find something delicious.
+                </div>
+            </div>
+
+            <form id="chatForm" class="chat-input-area">
+                <input
+                    id="messageInput"
+                    type="text"
+                    placeholder="Ask Twiggy Genie anything about food..."
+                    autocomplete="off"
+                    maxlength="2000"
+                    required
+                >
+                <button id="sendBtn" type="submit">➤</button>
+            </form>
+
+            <div class="chat-footer">
+                Your food companion, ready whenever you are.
+            </div>
+
+        </div>
+
     </main>
 
     <aside class="cart-panel">

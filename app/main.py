@@ -41,6 +41,9 @@ from contextlib import asynccontextmanager
 from app.mcp_server import mcp
 
 
+from app.agent_service import run_agent
+
+
 # Create MCP application
 mcp_app = mcp.streamable_http_app(
     streamable_http_path="/",
@@ -79,6 +82,13 @@ class SignupRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: str
     password: str
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+    history: list[dict[str, str]] = Field(
+        default_factory=list,
+        max_length=20,
+    )
 
 
 class EvalTokenRequest(BaseModel):
@@ -387,6 +397,52 @@ def advance_user_order(
         return advance_order_status(user["id"], order_id)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
+
+
+
+@app.post("/api/chat")
+async def chat_with_genie(
+    data: ChatRequest,
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
+    user=Depends(get_current_user),
+):
+    try:
+        # Validate conversation history.
+        for item in data.history:
+            if item.get("role") not in {"user", "assistant"}:
+                raise ValueError("Invalid conversation history role.")
+
+            content = item.get("content", "")
+
+            if not content or len(content) > 4000:
+                raise ValueError("Invalid conversation history content.")
+
+        response = await run_agent(
+            message=data.message,
+            access_token=credentials.credentials,
+            history=data.history,
+        )
+
+        return {
+            "response": response,
+            "user": {
+                "name": user["name"],
+                "city": user["city"],
+            },
+        }
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error),
+        )
+
+    except Exception:
+        raise HTTPException(
+            status_code=502,
+            detail="Twiggy Genie could not process your request. Please try again.",
+        )
+
 
 
 # Mount the MCP Streamable HTTP server

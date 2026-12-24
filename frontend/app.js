@@ -807,3 +807,98 @@ document.getElementById("confirmOrderBtn").addEventListener("click", async () =>
         button.textContent = "Confirm & Place Order";
     }
 });
+
+
+// Twiggy Genie AI chat
+
+const chatForm = document.getElementById("chatForm");
+const messageInput = document.getElementById("messageInput");
+const sendBtn = document.getElementById("sendBtn");
+const conversationMessages = document.getElementById(
+    "conversationMessages"
+);
+
+let conversationHistory = [];
+
+function addChatMessage(message, sender) {
+    const messageElement = document.createElement("div");
+
+    messageElement.className =
+        sender === "user" ? "user-message" : "assistant-message";
+
+    if (sender === "user") {
+        messageElement.textContent = message;
+    } else {
+        const html = marked.parse(message, {
+            gfm: true,
+            breaks: true
+        });
+
+        messageElement.innerHTML = DOMPurify.sanitize(html);
+    }
+
+    conversationMessages.appendChild(messageElement);
+
+    messageElement.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest"
+    });
+}
+
+
+chatForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const message = messageInput.value.trim();
+
+    if (!message || !authToken) return;
+
+    addChatMessage(message, "user");
+
+    messageInput.value = "";
+    messageInput.disabled = true;
+    sendBtn.disabled = true;
+    sendBtn.textContent = "...";
+
+    const loadingMessage = document.createElement("div");
+    loadingMessage.className = "assistant-message";
+    loadingMessage.textContent = "Twiggy Genie is thinking...";
+
+    conversationMessages.appendChild(loadingMessage);
+
+    try {
+        const result = await apiRequest("/api/chat", {
+            method: "POST",
+            body: JSON.stringify({
+                message,
+                history: conversationHistory
+            })
+        });
+
+        const html = marked.parse(result.response, {
+            gfm: true,
+            breaks: true
+        });
+
+        loadingMessage.innerHTML = DOMPurify.sanitize(html);
+
+        // Save the successful exchange for future messages.
+        conversationHistory.push(
+            { role: "user", content: message },
+            { role: "assistant", content: result.response }
+        );
+
+        // Keep only the latest 20 messages.
+        conversationHistory = conversationHistory.slice(-20);
+
+    } catch (error) {
+        loadingMessage.textContent =
+            `Sorry, I couldn't process that request: ${error.message}`;
+
+    } finally {
+        messageInput.disabled = false;
+        sendBtn.disabled = false;
+        sendBtn.textContent = "➤";
+        messageInput.focus();
+    }
+});
