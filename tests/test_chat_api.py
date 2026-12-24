@@ -4,6 +4,8 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 
+from app.agent_service import ALLOWED_TOOLS
+
 
 @pytest.fixture
 def client():
@@ -94,3 +96,9 @@ def test_chat_rejects_more_than_20_history_messages(
     )
 
     assert response.status_code == 422
+
+
+def test_agent_cannot_place_orders():
+    assert "place_order" not in ALLOWED_TOOLS
+    assert "cancel_order" not in ALLOWED_TOOLS
+    assert "track_order" not in ALLOWED_TOOLS
