@@ -165,3 +165,57 @@ def advance_order_status(user_id, order_id):
 
     finally:
         conn.close()
+
+
+
+def get_order_history(user_id):
+    conn = get_connection()
+
+    try:
+        orders = conn.execute(
+            """
+            SELECT id, status, total, delivery_address, created_at
+            FROM orders
+            WHERE user_id = ?
+            ORDER BY created_at DESC, id DESC
+            """,
+            (user_id,),
+        ).fetchall()
+
+        history = []
+
+        for order in orders:
+            rows = conn.execute(
+                """
+                SELECT dish_id, dish_name, quantity, unit_price
+                FROM order_items
+                WHERE order_id = ?
+                ORDER BY id
+                """,
+                (order["id"],),
+            ).fetchall()
+
+            items = [
+                {
+                    "dish_id": row["dish_id"],
+                    "dish_name": row["dish_name"],
+                    "quantity": row["quantity"],
+                    "unit_price": row["unit_price"],
+                    "subtotal": row["quantity"] * row["unit_price"],
+                }
+                for row in rows
+            ]
+
+            history.append({
+                "order_id": order["id"],
+                "status": order["status"],
+                "total": order["total"],
+                "delivery_address": order["delivery_address"],
+                "created_at": order["created_at"],
+                "items": items,
+            })
+
+        return {"orders": history}
+
+    finally:
+        conn.close()

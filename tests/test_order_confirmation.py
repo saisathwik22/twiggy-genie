@@ -7,6 +7,8 @@ from app import database
 from app.order_service import preview_order, place_order
 
 
+from app.order_tracking_service import get_order_history
+
 @pytest.fixture
 def order_test_user(monkeypatch, tmp_path):
     # Use a separate temporary database for each test.
@@ -280,3 +282,88 @@ def test_orders_above_2000_require_extra_confirmation(order_test_user):
 
     assert result["status"] == "PLACED"
     assert result["total"] == 2501
+
+
+
+def test_order_history_returns_user_orders(order_test_user):
+    user_id = order_test_user
+
+    conn = database.get_connection()
+
+    try:
+        conn.execute(
+            """
+            INSERT INTO orders (
+                user_id, status, total, delivery_address
+            )
+            VALUES (?, ?, ?, ?)
+            """,
+            (user_id, "PLACED", 300, "Banjara Hills, Hyderabad"),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    result = get_order_history(user_id)
+
+    assert len(result["orders"]) == 1
+    assert result["orders"][0]["status"] == "PLACED"
+    assert result["orders"][0]["total"] == 300
+
+
+def test_order_history_returns_empty_list(order_test_user):
+    result = get_order_history(order_test_user)
+
+    assert result == {"orders": []}
+
+
+def test_order_history_does_not_expose_other_users_orders(order_test_user):
+    user_a_id = order_test_user
+
+    conn = database.get_connection()
+
+    try:
+        conn.execute(
+            """
+            INSERT INTO users (
+                email, password_hash, token_hash,
+                name, address, diet, allergens, city, budget
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                "another@example.com",
+                "another_hash",
+                "another_token",
+                "Another User",
+                "Hyderabad",
+                "veg",
+                json.dumps([]),
+                "Hyderabad",
+                500,
+            ),
+        )
+
+        user_b_id = conn.execute(
+            "SELECT id FROM users WHERE email = ?",
+            ("another@example.com",),
+        ).fetchone()["id"]
+
+        conn.execute(
+            """
+            INSERT INTO orders (
+                user_id, status, total, delivery_address
+            )
+            VALUES (?, ?, ?, ?)
+            """,
+            (user_b_id, "PLACED", 300, "Hyderabad"),
+        )
+
+        conn.commit()
+
+    finally:
+        conn.close()
+
+    result = get_order_history(user_a_id)
+
+    assert result == {"orders": []}

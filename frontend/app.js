@@ -119,7 +119,8 @@ authForm.addEventListener("submit", async (event) => {
 
         await Promise.all([
             loadCart(),
-            loadRestaurants()
+            loadRestaurants(),
+            loadOrderHistory()
         ]);
 
     } catch (error) {
@@ -165,6 +166,56 @@ async function loadCart() {
     } catch (error) {
         console.error("Could not load cart:", error.message);
     }
+}
+
+
+async function loadOrderHistory() {
+    const container = document.getElementById("orderHistoryContent");
+
+    try {
+        const result = await apiRequest("/api/orders/history");
+
+        if (!result.orders || result.orders.length === 0) {
+            container.innerHTML = `
+                <p class="order-history-empty">
+                    No orders yet. Your completed orders will appear here.
+                </p>
+            `;
+            return;
+        }
+
+        container.innerHTML = result.orders.map(order => `
+            <div class="order-history-card">
+                <div class="order-history-card-header">
+                    <strong>Order #${order.order_id}</strong>
+                    <span class="order-history-status">
+                        ${escapeHTML(order.status)}
+                    </span>
+                </div>
+
+                <div class="order-history-items">
+                    ${order.items.map(item => `
+                        <div>
+                            ${escapeHTML(item.dish_name)}
+                            × ${Number(item.quantity)}
+                        </div>
+                    `).join("")}
+                </div>
+
+                <div class="order-history-card-total">
+                    <span>Total</span>
+                    <strong>₹${Number(order.total).toFixed(2)}</strong>
+                </div>
+            </div>
+        `).join("");
+
+    } catch (error) {
+        container.textContent = "Could not load order history.";
+        console.error("Could not load order history:", error.message);
+    }
+
+    document.getElementById("refreshOrderHistoryBtn")
+    .addEventListener("click", loadOrderHistory);
 }
 
 
@@ -881,6 +932,17 @@ chatForm.addEventListener("submit", async (event) => {
         });
 
         loadingMessage.innerHTML = DOMPurify.sanitize(html);
+
+        await loadCart();
+
+        // Display the authenticated MCP order preview when available.
+        if (result.order_preview) {
+            currentOrderPreview = result.order_preview;
+            renderOrderPreview(result.order_preview);
+        } else {
+            currentOrderPreview = null;
+            document.getElementById("orderReviewPanel").classList.add("hidden");
+        }
 
         // Save the successful exchange for future messages.
         conversationHistory.push(

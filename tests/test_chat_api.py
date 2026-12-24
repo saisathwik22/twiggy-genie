@@ -27,7 +27,10 @@ def test_chat_success(client, user_a_token, monkeypatch):
         assert access_token == user_a_token
         assert history == []
 
-        return "Here are some vegetarian restaurants."
+        return {
+            "response": "Here are some vegetarian restaurants.",
+            "order_preview": None,
+        }
 
     monkeypatch.setattr("app.main.run_agent", mock_run_agent)
 
@@ -38,9 +41,13 @@ def test_chat_success(client, user_a_token, monkeypatch):
     )
 
     assert response.status_code == 200
-    assert response.json()["response"] == (
+
+    data = response.json()
+
+    assert data["response"] == (
         "Here are some vegetarian restaurants."
     )
+    assert data["order_preview"] is None
 
 
 def test_chat_rejects_invalid_history_role(client, user_a_token):

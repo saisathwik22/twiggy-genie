@@ -242,6 +242,8 @@ async def run_agent(
                     )
                 )
 
+                order_preview = None
+
                 # Allow Gemini to request multiple read-only tool calls.
                 for _ in range(MAX_TOOL_ROUNDS):
 
@@ -253,10 +255,13 @@ async def run_agent(
                     function_calls = response.function_calls or []
 
                     if not function_calls:
-                        return (
-                            response.text
-                            or "I couldn't generate a response. Please try again."
-                        )
+                        return {
+                            "response": (
+                                response.text
+                                or "I couldn't generate a response. Please try again."
+                            ),
+                            "order_preview": order_preview,
+                        }
 
                     candidate_content = response.candidates[0].content
                     contents.append(candidate_content)
@@ -285,6 +290,9 @@ async def run_agent(
 
                             tool_output = extract_tool_result(result)
 
+                            if tool_name == "preview_order" and not result.is_error:
+                                order_preview = tool_output
+
                         tool_parts.append(
                             types.Part.from_function_response(
                                 name=tool_name,
@@ -301,7 +309,10 @@ async def run_agent(
                         )
                     )
 
-                return (
-                    "I reached the tool-call limit for this request. "
-                    "Please try a simpler request."
-                )
+                return {
+                    "response": (
+                        "I reached the tool-call limit for this request. "
+                        "Please try a simpler request."
+                    ),
+                    "order_preview": order_preview,
+                }

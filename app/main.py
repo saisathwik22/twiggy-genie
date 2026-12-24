@@ -34,6 +34,7 @@ from app.order_tracking_service import (
     track_order,
     cancel_order,
     advance_order_status,
+    get_order_history
 )
 
 from contextlib import asynccontextmanager
@@ -366,6 +367,13 @@ def order_placement(
 
 
 
+@app.get("/api/orders/history")
+def get_order_history_endpoint(
+    user=Depends(get_current_user),
+):
+    return get_order_history(user["id"])
+
+
 @app.get("/api/orders/{order_id}")
 def get_order_tracking(
     order_id: int,
@@ -417,19 +425,22 @@ async def chat_with_genie(
             if not content or len(content) > 4000:
                 raise ValueError("Invalid conversation history content.")
 
-        response = await run_agent(
+        agent_result = await run_agent(
             message=data.message,
             access_token=credentials.credentials,
             history=data.history,
         )
 
         return {
-            "response": response,
+            "response": agent_result["response"],
+            "order_preview": agent_result["order_preview"],
             "user": {
                 "name": user["name"],
                 "city": user["city"],
             },
         }
+
+       
 
     except ValueError as error:
         raise HTTPException(

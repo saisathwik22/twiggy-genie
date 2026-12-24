@@ -1641,3 +1641,87 @@ html[data-theme="dark"] .conversation-panel .chat-input-area {
         max-height: 400px;
     }
 }
+
+
+
+/* ORDER HISTORY */
+
+.order-history-section {
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+}
+
+.order-history-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.order-history-header h3 {
+    margin: 0;
+    font-size: 16px;
+}
+
+#refreshOrderHistoryBtn {
+    background: transparent;
+    color: var(--primary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 12px;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.order-history-card {
+    padding: 14px;
+    margin-bottom: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.order-history-card-header,
+.order-history-card-total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.order-history-card-header {
+    margin-bottom: 10px;
+}
+
+.order-history-card-header strong {
+    font-size: 13px;
+}
+
+.order-history-status {
+    font-size: 11px;
+    padding: 5px 8px;
+    border-radius: 20px;
+    background: var(--background);
+    color: var(--primary);
+}
+
+.order-history-items {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.7;
+    margin-bottom: 10px;
+}
+
+.order-history-card-total {
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+    font-size: 13px;
+}
+
+.order-history-empty {
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+    padding: 20px 10px;
+}
