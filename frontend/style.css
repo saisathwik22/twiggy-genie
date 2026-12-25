@@ -160,6 +160,46 @@ button {
     box-shadow: 0 0 0 3px rgba(242, 107, 56, .09);
 }
 
+
+
+/* Location button */
+#locationBtn {
+    display: block;
+    width: 100%;
+    padding: 12px 14px;
+    margin-top: 4px;
+    border: 1px solid #f2c6b5;
+    border-radius: 9px;
+    background: #fff7f2;
+    color: var(--primary);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+#locationBtn:hover {
+    background: #ffede4;
+    border-color: var(--primary);
+}
+
+#locationBtn:focus-visible {
+    outline: 3px solid rgba(242, 107, 56, 0.2);
+    outline-offset: 2px;
+}
+
+/* Location helper/status text */
+#locationStatus {
+    display: block;
+    margin-top: 8px;
+    color: #777d89;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+
 .primary-btn {
     width: 100%;
     padding: 14px;
