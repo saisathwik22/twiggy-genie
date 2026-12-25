@@ -1,6 +1,40 @@
 import json
+import math
 
 from app.database import get_connection
+
+
+AVERAGE_DELIVERY_SPEED_KMPH = 20
+
+def calculate_distance_km(lat1, lon1, lat2, lon2):
+    """
+    Calculate straight-line distance between two coordinates
+    using the Haversine formula.
+    """
+    earth_radius_km = 6371
+
+    lat1 = math.radians(lat1)
+    lon1 = math.radians(lon1)
+    lat2 = math.radians(lat2)
+    lon2 = math.radians(lon2)
+
+    latitude_difference = lat2 - lat1
+    longitude_difference = lon2 - lon1
+
+    a = (
+        math.sin(latitude_difference / 2) ** 2
+        + math.cos(lat1)
+        * math.cos(lat2)
+        * math.sin(longitude_difference / 2) ** 2
+    )
+
+    central_angle = 2 * math.atan2(
+        math.sqrt(a),
+        math.sqrt(1 - a),
+    )
+
+    return earth_radius_km * central_angle
+
 
 
 def search_restaurants(
@@ -10,6 +44,8 @@ def search_restaurants(
     allergens=None,
     max_price=None,
     min_rating=None,
+    customer_latitude=None,
+    customer_longitude=None,
 ):
     allergens = {
         item.strip().casefold()
@@ -44,6 +80,27 @@ def search_restaurants(
         results = []
 
         for restaurant in restaurants:
+
+            distance_km = None
+            travel_minutes = None
+
+            if (
+                customer_latitude is not None
+                and customer_longitude is not None
+                and restaurant["latitude"] is not None
+                and restaurant["longitude"] is not None
+            ):
+                distance_km = calculate_distance_km(
+                    customer_latitude,
+                    customer_longitude,
+                    restaurant["latitude"],
+                    restaurant["longitude"],
+                )
+
+                travel_minutes = math.ceil(
+                    distance_km / AVERAGE_DELIVERY_SPEED_KMPH * 60
+                )
+
             dish_query = """
                 SELECT * FROM dishes
                 WHERE restaurant_id = ?
@@ -86,6 +143,11 @@ def search_restaurants(
                     "veg_type": dish["veg_type"],
                     "rating": dish["rating"],
                     "prep_minutes": dish["prep_minutes"],
+                    "estimated_delivery_minutes": (
+                        dish["prep_minutes"] + travel_minutes
+                        if travel_minutes is not None
+                        else None
+                    ),
                 })
 
             if not safe_dishes:
@@ -98,12 +160,29 @@ def search_restaurants(
                 "cuisine": restaurant["cuisine"],
                 "rating": restaurant["rating"],
                 "is_open": bool(restaurant["is_open"]),
+
+                "distance_km": (
+                    round(distance_km, 2)
+                    if distance_km is not None
+                    else None
+                ),
+                "estimated_delivery_minutes": (
+                    min(
+                        dish["estimated_delivery_minutes"]
+                        for dish in safe_dishes
+                        if dish["estimated_delivery_minutes"] is not None
+                    )
+                    if travel_minutes is not None
+                    else None
+                ),
+
                 "price_band": restaurant["price_band"],
                 "matching_dish_count": len(safe_dishes),
                 "lowest_dish_price": min(
                     dish["price"] for dish in safe_dishes
                 ),
                 "dishes": safe_dishes[:5],
+                
             })
 
         return results

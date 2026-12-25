@@ -217,6 +217,7 @@ def get_restaurants(
     allergens: Optional[str] = None,
     max_price: Optional[float] = Query(default=None, ge=0),
     min_rating: Optional[float] = Query(default=None, ge=0, le=5),
+    user=Depends(get_current_user),
 ):
     try:
         allergen_list = (
@@ -225,12 +226,14 @@ def get_restaurants(
         )
 
         results = search_restaurants(
-            city=city,
+            city=city or user["city"],
             cuisine=cuisine,
-            diet=diet.lower(),
-            allergens=allergen_list,
+            diet=user["diet"],
+            allergens=user["allergens"],
             max_price=max_price,
             min_rating=min_rating,
+            customer_latitude=user["latitude"],
+            customer_longitude=user["longitude"],
         )
 
         return {

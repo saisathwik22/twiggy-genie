@@ -70,6 +70,8 @@ def search_restaurants_tool(
         allergens=user["allergens"],
         max_price=max_price,
         min_rating=min_rating,
+        customer_latitude=user["latitude"],
+        customer_longitude=user["longitude"],
     )
 
 
