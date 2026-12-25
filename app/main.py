@@ -33,7 +33,7 @@ from app.auth_service import (
 from app.order_tracking_service import (
     track_order,
     cancel_order,
-    advance_order_status,
+    # advance_order_status,
     get_order_history
 )
 
@@ -396,15 +396,15 @@ def cancel_user_order(
         raise HTTPException(status_code=400, detail=str(error))
 
 
-@app.post("/api/orders/{order_id}/advance")
-def advance_user_order(
-    order_id: int,
-    user=Depends(get_current_user),
-):
-    try:
-        return advance_order_status(user["id"], order_id)
-    except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))
+# @app.post("/api/orders/{order_id}/advance")
+# def advance_user_order(
+#     order_id: int,
+#     user=Depends(get_current_user),
+# ):
+#     try:
+#         return advance_order_status(user["id"], order_id)
+#     except ValueError as error:
+#         raise HTTPException(status_code=400, detail=str(error))
 
 
 

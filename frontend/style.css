@@ -1659,9 +1659,25 @@ html[data-theme="dark"] .conversation-panel .chat-input-area {
     margin-bottom: 16px;
 }
 
-.order-history-header h3 {
-    margin: 0;
-    font-size: 16px;
+#toggleOrderHistoryBtn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    padding: 8px 0;
+}
+
+#orderHistoryArrow {
+    font-size: 11px;
+    color: var(--muted);
 }
 
 #refreshOrderHistoryBtn {
@@ -1724,4 +1740,98 @@ html[data-theme="dark"] .conversation-panel .chat-input-area {
     font-size: 13px;
     text-align: center;
     padding: 20px 10px;
+}
+
+/* ORDER TRACKING */
+
+.order-tracking-details {
+    margin-top: 14px;
+}
+
+.order-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 12px 4px;
+}
+
+.order-progress-step {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 36px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.order-progress-dot {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: var(--surface);
+}
+
+.order-progress-step.completed {
+    color: var(--primary);
+}
+
+.order-progress-step.completed .order-progress-dot {
+    background: var(--primary);
+    border-color: var(--primary);
+}
+
+.order-progress-step.current {
+    color: var(--text);
+    font-weight: 700;
+}
+
+.order-progress-step.current .order-progress-dot {
+    background: var(--primary);
+    border: 3px solid var(--primary);
+    box-shadow: 0 0 0 3px var(--background);
+}
+
+.tracking-cancelled {
+    color: #dc5555;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 10px;
+    background: var(--background);
+    border-radius: 8px;
+}
+
+/* ORDER HISTORY ACTIONS */
+
+.order-history-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.track-order-btn,
+.cancel-order-btn {
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.track-order-btn {
+    background: var(--primary);
+    color: white;
+    border: none;
+}
+
+.cancel-order-btn {
+    background: transparent;
+    color: #dc5555;
+    border: 1px solid #dc5555;
+}
+
+.track-order-btn:disabled,
+.cancel-order-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }

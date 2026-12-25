@@ -206,6 +206,32 @@ async function loadOrderHistory() {
                     <span>Total</span>
                     <strong>₹${Number(order.total).toFixed(2)}</strong>
                 </div>
+
+                <div class="order-history-actions">
+                    <button
+                        type="button"
+                        class="track-order-btn"
+                        data-order-id="${order.order_id}"
+                    >
+                        Track Order
+                    </button>
+
+                    ${["PLACED", "ACCEPTED"].includes(order.status) ? `
+                        <button
+                            type="button"
+                            class="cancel-order-btn"
+                            data-order-id="${order.order_id}"
+                        >
+                            Cancel Order
+                        </button>
+                    ` : ""}
+
+                </div>
+                <div
+                    class="order-tracking-details"
+                    id="orderTracking-${order.order_id}"
+                >
+                </div>
             </div>
         `).join("");
 
@@ -214,9 +240,113 @@ async function loadOrderHistory() {
         console.error("Could not load order history:", error.message);
     }
 
-    document.getElementById("refreshOrderHistoryBtn")
-    .addEventListener("click", loadOrderHistory);
+    
 }
+
+document.getElementById("refreshOrderHistoryBtn").addEventListener("click", loadOrderHistory);
+
+document.getElementById("toggleOrderHistoryBtn").addEventListener("click", () => {
+
+    const panel = document.getElementById("orderHistoryPanel");
+
+    const button = document.getElementById("toggleOrderHistoryBtn");
+
+    const arrow = document.getElementById("orderHistoryArrow");
+
+    const isExpanded = button.getAttribute("aria-expanded") === "true";
+
+    panel.classList.toggle("hidden", isExpanded);
+
+    button.setAttribute("aria-expanded", String(!isExpanded));
+    
+    arrow.textContent = isExpanded ? "▼" : "▲";
+});
+
+
+document.getElementById("orderHistoryContent").addEventListener("click", async (event) => {
+
+    const cancelButton = event.target.closest(".cancel-order-btn");
+
+    if (cancelButton) {
+        const orderId = cancelButton.dataset.orderId;
+
+        const confirmed = window.confirm(
+            `Are you sure you want to cancel Order #${orderId}?`
+        );
+
+        if (!confirmed) return;
+        cancelButton.disabled = true;
+        cancelButton.textContent = "Cancelling...";
+
+        try {
+            await apiRequest(`/api/orders/${orderId}/cancel`, {
+                method: "POST"
+            });
+
+            await loadOrderHistory();
+            window.alert(`Order #${orderId} cancelled successfully.`);
+
+        } catch (error) {
+            window.alert(`Cancellation failed: ${error.message}`);
+            cancelButton.disabled = false;
+            cancelButton.textContent = "Cancel Order";
+        }
+
+        return;
+    }
+
+    const button = event.target.closest(".track-order-btn");
+
+    if (!button) return;
+
+    const orderId = button.dataset.orderId;
+    const trackingContainer = document.getElementById(
+        `orderTracking-${orderId}`
+    );
+    button.disabled = true;
+    button.textContent = "Loading...";
+    try {
+        const order = await apiRequest(`/api/orders/${orderId}`);
+        const statuses = [
+            "PLACED",
+            "ACCEPTED",
+            "PREPARING",
+            "OUT_FOR_DELIVERY",
+            "DELIVERED"
+        ];
+        if (order.status === "CANCELLED") {
+            trackingContainer.innerHTML = `
+                <p class="tracking-cancelled">
+                    This order has been cancelled.
+                </p>
+            `;
+            return;
+        }
+        const currentIndex = statuses.indexOf(order.status);
+        if (currentIndex === -1) {
+            throw new Error("Unknown order status.");
+        }
+        trackingContainer.innerHTML = `
+            <div class="order-progress">
+                ${statuses.map((status, index) => `
+                    <div class="order-progress-step ${
+                        index < currentIndex ? "completed" :
+                        index === currentIndex ? "current" : ""
+                    }">
+                        <span class="order-progress-dot"></span>
+                        <span>${status.replaceAll("_", " ")}</span>
+                    </div>
+                `).join("")}
+            </div>
+        `;
+    } catch (error) {
+        trackingContainer.textContent =
+            `Could not track order: ${error.message}`;
+    } finally {
+        button.disabled = false;
+        button.textContent = "Track Order";
+    }
+});
 
 
 function syncMenuAddButtons(cart) {
@@ -843,6 +973,7 @@ document.getElementById("confirmOrderBtn").addEventListener("click", async () =>
         document.getElementById("orderReviewPanel").classList.add("hidden");
 
         await loadCart();
+        await loadOrderHistory();
 
         window.alert(
             `🎉 Order placed successfully!\n\n` +
