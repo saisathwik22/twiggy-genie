@@ -4,6 +4,8 @@ const API_BASE = "";
 let authMode = "login";
 let authToken = null;
 let currentUser = null;
+let signupLatitude = null;
+let signupLongitude = null;
 
 const authScreen = document.getElementById("authScreen");
 const appShell = document.getElementById("appShell");
@@ -39,6 +41,45 @@ function setAuthMode(mode) {
 
 loginTab.addEventListener("click", () => setAuthMode("login"));
 signupTab.addEventListener("click", () => setAuthMode("signup"));
+
+document.getElementById("locationBtn").addEventListener("click", () => {
+    const status = document.getElementById("locationStatus");
+    const button = document.getElementById("locationBtn");
+
+    if (!navigator.geolocation) {
+        status.textContent = "Geolocation is not supported by this browser.";
+        return;
+    }
+
+    button.disabled = true;
+    status.textContent = "Getting your location...";
+
+    navigator.geolocation.getCurrentPosition(
+        (position) => {
+            signupLatitude = position.coords.latitude;
+            signupLongitude = position.coords.longitude;
+
+            status.textContent =
+                `Location captured: ${signupLatitude.toFixed(5)}, ${signupLongitude.toFixed(5)}. Please ensure this matches your delivery address.`;
+
+            button.disabled = false;
+        },
+        (error) => {
+            signupLatitude = null;
+            signupLongitude = null;
+
+            status.textContent =
+                "Could not get location. You can continue without it.";
+
+            button.disabled = false;
+        },
+        {
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 0,
+        }
+    );
+});
 
 async function apiRequest(path, options = {}) {
     const headers = {
@@ -103,6 +144,8 @@ authForm.addEventListener("submit", async (event) => {
                     allergens,
                     budget: budgetValue,
                     address: document.getElementById("address").value.trim() || null,
+                    latitude: signupLatitude,
+                    longitude: signupLongitude,
                 }),
             });
         } else {
@@ -114,6 +157,9 @@ authForm.addEventListener("submit", async (event) => {
 
         authToken = result.token;
         currentUser = result.user;
+
+        signupLatitude = null;
+        signupLongitude = null;
 
         showApplication();
 
@@ -149,6 +195,12 @@ function showApplication() {
 function logout() {
     authToken = null;
     currentUser = null;
+
+    signupLatitude = null;
+    signupLongitude = null;
+
+    document.getElementById("locationStatus").textContent =
+        "Optional: Share your delivery location for better ETA estimates.";
 
     appShell.classList.add("hidden");
     authScreen.classList.remove("hidden");

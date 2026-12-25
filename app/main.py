@@ -75,9 +75,11 @@ class SignupRequest(BaseModel):
     password: str = Field(min_length=8)
     city: str
     diet: str
-    allergens: list[str] = []
+    allergens: list[str] = Field(default_factory=list)
     budget: int = Field(default=500, ge=0)
     address: Optional[str] = None
+    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
+    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
 
 
 class LoginRequest(BaseModel):
@@ -163,6 +165,8 @@ def signup(data: SignupRequest):
             allergens=data.allergens,
             budget=data.budget,
             address=data.address,
+            latitude=data.latitude,
+            longitude=data.longitude,
         )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))

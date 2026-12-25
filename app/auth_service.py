@@ -56,7 +56,10 @@ def public_user(user):
         "allergens": user["allergens"],
         "budget": user["budget"],
         "address": user["address"],
+        "latitude": user["latitude"],
+        "longitude": user["longitude"],
     }
+
 
 
 def create_user(
@@ -68,6 +71,8 @@ def create_user(
     allergens,
     budget=500,
     address=None,
+    latitude=None,
+    longitude=None,
 ):
     email = email.strip().lower()
     name = name.strip()
@@ -82,6 +87,16 @@ def create_user(
     if budget < 0:
         raise ValueError("Budget cannot be negative")
 
+    if (latitude is None) != (longitude is None):
+        raise ValueError("Both latitude and longitude must be provided together")
+
+    if latitude is not None:
+        if not (-90 <= latitude <= 90):
+            raise ValueError("Invalid latitude")
+
+        if not (-180 <= longitude <= 180):
+            raise ValueError("Invalid longitude")
+
     password_hash = hash_password(password)
     token = secrets.token_urlsafe(32)
     token_hash = hash_token(token)
@@ -93,9 +108,10 @@ def create_user(
             """
             INSERT INTO users (
                 name, email, password_hash, token_hash,
-                city, diet, allergens, budget, address
+                city, diet, allergens, budget, address,
+                latitude, longitude
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 name,
@@ -107,6 +123,8 @@ def create_user(
                 __import__("json").dumps(allergens),
                 budget,
                 address,
+                latitude,
+                longitude,
             ),
         )
 
@@ -127,6 +145,7 @@ def create_user(
 
     finally:
         conn.close()
+
 
 
 def login_user(email, password):
