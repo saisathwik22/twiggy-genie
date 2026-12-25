@@ -1875,3 +1875,113 @@ html[data-theme="dark"] .conversation-panel .chat-input-area {
     opacity: 0.6;
     cursor: not-allowed;
 }
+
+
+
+/* Delivery Address Management */
+.delivery-address-section {
+    margin: 18px 0;
+    padding: 16px;
+    background: #fffaf7;
+    border: 1px solid #f2e2d9;
+    border-radius: 12px;
+}
+
+.delivery-address-header {
+    margin-bottom: 12px;
+}
+
+.delivery-address-header strong {
+    display: block;
+    color: var(--text);
+    font-size: 15px;
+}
+
+.delivery-address-header small {
+    display: block;
+    margin-top: 4px;
+    color: #777d89;
+    font-size: 12px;
+}
+
+#deliveryAddressInput {
+    width: 100%;
+    padding: 11px 13px;
+    border: 1px solid #dfe2e9;
+    border-radius: 9px;
+    background: white;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    resize: vertical;
+    box-sizing: border-box;
+}
+
+#deliveryAddressInput:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(242, 107, 56, 0.09);
+}
+
+.delivery-address-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+#addressLocationBtn,
+#saveAddressBtn {
+    padding: 10px 15px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+#addressLocationBtn {
+    border: 1px solid #f2c6b5;
+    background: #fff7f2;
+    color: var(--primary);
+}
+
+#addressLocationBtn:hover {
+    background: #ffede4;
+}
+
+#saveAddressBtn {
+    border: none;
+    background: var(--primary);
+    color: white;
+}
+
+#saveAddressBtn:hover {
+    opacity: 0.9;
+}
+
+#addressLocationBtn:disabled,
+#saveAddressBtn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+#addressStatus {
+    display: block;
+    margin-top: 9px;
+    color: #777d89;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+@media (max-width: 480px) {
+    .delivery-address-actions {
+        flex-direction: column;
+    }
+
+    #addressLocationBtn,
+    #saveAddressBtn {
+        width: 100%;
+    }
+}

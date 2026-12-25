@@ -135,6 +135,32 @@ def init_db():
 
         """)
 
+        order_columns = {
+            row["name"]
+            for row in conn.execute(
+                "PRAGMA table_info(orders)"
+            ).fetchall()
+        }
+
+        if "status_updated_at" not in order_columns:
+            conn.execute(
+                """
+                ALTER TABLE orders
+                ADD COLUMN status_updated_at TEXT
+                """
+            )
+
+        conn.execute(
+            """
+            UPDATE orders
+            SET status_updated_at = COALESCE(
+                status_updated_at,
+                created_at,
+                CURRENT_TIMESTAMP
+            )
+            """
+        )
+
         conn.commit()
         print("Twiggy Genie database initialized successfully!")
 

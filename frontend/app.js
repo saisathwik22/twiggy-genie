@@ -158,6 +158,13 @@ authForm.addEventListener("submit", async (event) => {
         authToken = result.token;
         currentUser = result.user;
 
+        profileLatitude = currentUser.latitude ?? null;
+        profileLongitude = currentUser.longitude ?? null;
+
+        document.getElementById("deliveryAddressInput").value = currentUser.address || "";
+
+        document.getElementById("addressStatus").textContent = "";
+
         signupLatitude = null;
         signupLongitude = null;
 
@@ -199,6 +206,12 @@ function logout() {
     signupLatitude = null;
     signupLongitude = null;
 
+    profileLatitude = null;
+    profileLongitude = null;
+
+    document.getElementById("deliveryAddressInput").value = "";
+    document.getElementById("addressStatus").textContent = "";
+
     document.getElementById("locationStatus").textContent =
         "Optional: Share your delivery location for better ETA estimates.";
 
@@ -219,6 +232,86 @@ async function loadCart() {
         console.error("Could not load cart:", error.message);
     }
 }
+
+
+
+
+let profileLatitude = null;
+let profileLongitude = null;
+
+// Capture the user's current delivery location.
+document.getElementById("addressLocationBtn").addEventListener("click", () => {
+    const button = document.getElementById("addressLocationBtn");
+    const status = document.getElementById("addressStatus");
+
+    if (!navigator.geolocation) {
+        status.textContent = "Geolocation is not supported by this browser.";
+        return;
+    }
+
+    button.disabled = true;
+    status.textContent = "Getting your location...";
+
+    navigator.geolocation.getCurrentPosition(
+        (position) => {
+            profileLatitude = position.coords.latitude;
+            profileLongitude = position.coords.longitude;
+
+            status.textContent =
+                `Location captured: ${profileLatitude.toFixed(5)}, ${profileLongitude.toFixed(5)}.`;
+
+            button.disabled = false;
+        },
+        () => {
+            status.textContent = "Could not get your location. Please try again.";
+            button.disabled = false;
+        },
+        {
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 0,
+        }
+    );
+});
+
+
+
+// Save the delivery address and optional GPS coordinates.
+document.getElementById("saveAddressBtn").addEventListener("click", async () => {
+    const input = document.getElementById("deliveryAddressInput");
+    const button = document.getElementById("saveAddressBtn");
+    const status = document.getElementById("addressStatus");
+
+    const address = input.value.trim();
+
+    if (address.length < 5) {
+        status.textContent = "Please enter a complete delivery address.";
+        return;
+    }
+
+    button.disabled = true;
+    status.textContent = "Saving delivery address...";
+
+    try {
+        const result = await apiRequest("/api/me/address", {
+            method: "PUT",
+            body: JSON.stringify({
+                address,
+                latitude: profileLatitude,
+                longitude: profileLongitude,
+            }),
+        });
+
+        status.textContent = result.message || "Delivery address saved successfully.";
+
+    } catch (error) {
+        status.textContent = `Could not save address: ${error.message}`;
+    } finally {
+        button.disabled = false;
+    }
+});
+
+
 
 
 async function loadOrderHistory() {
@@ -315,6 +408,71 @@ document.getElementById("toggleOrderHistoryBtn").addEventListener("click", () =>
 });
 
 
+
+const orderTrackingTimers = new Map();
+
+async function refreshOrderTracking(orderId) {
+
+    const timerKey = Number(orderId);
+    const trackingContainer = document.getElementById(
+        `orderTracking-${orderId}`
+    );
+
+    if (!trackingContainer) return;
+
+    try {
+        const order = await apiRequest(`/api/orders/${orderId}`);
+
+        const statuses = [
+            "PLACED",
+            "ACCEPTED",
+            "PREPARING",
+            "OUT_FOR_DELIVERY",
+            "DELIVERED"
+        ];
+
+        if (order.status === "CANCELLED") {
+            trackingContainer.innerHTML = `
+                <p class="tracking-cancelled">
+                    This order has been cancelled.
+                </p>
+            `;
+            clearInterval(orderTrackingTimers.get(timerKey));
+            orderTrackingTimers.delete(timerKey);
+            return;
+        }
+
+        const currentIndex = statuses.indexOf(order.status);
+
+        if (currentIndex === -1) {
+            throw new Error("Unknown order status.");
+        }
+
+        trackingContainer.innerHTML = `
+            <div class="order-progress">
+                ${statuses.map((status, index) => `
+                    <div class="order-progress-step ${
+                        index < currentIndex ? "completed" :
+                        index === currentIndex ? "current" : ""
+                    }">
+                        <span class="order-progress-dot"></span>
+                        <span>${status.replaceAll("_", " ")}</span>
+                    </div>
+                `).join("")}
+            </div>
+        `;
+
+        if (order.status === "DELIVERED") {
+            clearInterval(orderTrackingTimers.get(orderId));
+            orderTrackingTimers.delete(orderId);
+        }
+
+    } catch (error) {
+        trackingContainer.textContent =
+            `Could not track order: ${error.message}`;
+    }
+}
+
 document.getElementById("orderHistoryContent").addEventListener("click", async (event) => {
 
     const cancelButton = event.target.closest(".cancel-order-btn");
@@ -327,6 +485,7 @@ document.getElementById("orderHistoryContent").addEventListener("click", async (
         );
 
         if (!confirmed) return;
+
         cancelButton.disabled = true;
         cancelButton.textContent = "Cancelling...";
 
@@ -334,6 +493,11 @@ document.getElementById("orderHistoryContent").addEventListener("click", async (
             await apiRequest(`/api/orders/${orderId}/cancel`, {
                 method: "POST"
             });
+
+            if (orderTrackingTimers.has(Number(orderId))) {
+                clearInterval(orderTrackingTimers.get(Number(orderId)));
+                orderTrackingTimers.delete(Number(orderId));
+            }
 
             await loadOrderHistory();
             window.alert(`Order #${orderId} cancelled successfully.`);
@@ -352,53 +516,35 @@ document.getElementById("orderHistoryContent").addEventListener("click", async (
     if (!button) return;
 
     const orderId = button.dataset.orderId;
-    const trackingContainer = document.getElementById(
-        `orderTracking-${orderId}`
-    );
+
     button.disabled = true;
     button.textContent = "Loading...";
+
     try {
-        const order = await apiRequest(`/api/orders/${orderId}`);
-        const statuses = [
-            "PLACED",
-            "ACCEPTED",
-            "PREPARING",
-            "OUT_FOR_DELIVERY",
-            "DELIVERED"
-        ];
-        if (order.status === "CANCELLED") {
-            trackingContainer.innerHTML = `
-                <p class="tracking-cancelled">
-                    This order has been cancelled.
-                </p>
-            `;
-            return;
+        // Stop any previous polling for this order.
+        if (orderTrackingTimers.has(Number(orderId))) {
+            clearInterval(orderTrackingTimers.get(Number(orderId)));
+            orderTrackingTimers.delete(Number(orderId));
         }
-        const currentIndex = statuses.indexOf(order.status);
-        if (currentIndex === -1) {
-            throw new Error("Unknown order status.");
-        }
-        trackingContainer.innerHTML = `
-            <div class="order-progress">
-                ${statuses.map((status, index) => `
-                    <div class="order-progress-step ${
-                        index < currentIndex ? "completed" :
-                        index === currentIndex ? "current" : ""
-                    }">
-                        <span class="order-progress-dot"></span>
-                        <span>${status.replaceAll("_", " ")}</span>
-                    </div>
-                `).join("")}
-            </div>
-        `;
+
+        // Fetch the current status immediately.
+        await refreshOrderTracking(orderId);
+
+        // Refresh automatically every 4 seconds.
+        const timer = setInterval(() => {
+            refreshOrderTracking(orderId);
+        }, 4000);
+
+        orderTrackingTimers.set(Number(orderId), timer);
+
     } catch (error) {
-        trackingContainer.textContent =
-            `Could not track order: ${error.message}`;
+        console.error("Tracking failed:", error);
     } finally {
         button.disabled = false;
         button.textContent = "Track Order";
     }
 });
+
 
 
 function syncMenuAddButtons(cart) {

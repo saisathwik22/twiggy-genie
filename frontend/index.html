@@ -68,7 +68,7 @@
                     <label for="address">Delivery address</label>
                     <input id="address" type="text" placeholder="Your delivery address">
                 </div>
-                
+
                 <div class="form-field">
                     <button type="button" id="locationBtn" class="secondary-btn">
                         Use my current location
@@ -219,6 +219,36 @@
                 </span>
             </div>
 
+
+            <div class="delivery-address-section">
+                <div class="delivery-address-header">
+                    <div>
+                        <strong>📍 Delivery Address</strong>
+                        <small>Manage where your orders are delivered.</small>
+                    </div>
+                </div>
+
+                <textarea
+                    id="deliveryAddressInput"
+                    placeholder="Enter your complete delivery address..."
+                    rows="2"
+                    maxlength="500"
+                ></textarea>
+
+                <div class="delivery-address-actions">
+                    <button type="button" id="addressLocationBtn">
+                        📍 Use My Current Location
+                    </button>
+
+                    <button type="button" id="saveAddressBtn">
+                        Save Address
+                    </button>
+                </div>
+
+                <small id="addressStatus"></small>
+            </div>
+
+
             <div id="conversationMessages" class="conversation-messages">
                 <div class="assistant-message">
                     Hi! I'm Twiggy Genie. Tell me what you're craving, and I'll help you find something delicious.
@@ -317,7 +347,7 @@
         <div class="order-history-section">
 
             <div class="order-history-header">
-        
+
                 <button
                     id="toggleOrderHistoryBtn"
                     type="button"
@@ -326,21 +356,21 @@
                     📦 Order History
                     <span id="orderHistoryArrow">▼</span>
                 </button>
-        
+
                 <button id="refreshOrderHistoryBtn" type="button">
                     Refresh
                 </button>
-        
+
             </div>
-        
+
             <div id="orderHistoryPanel" class="hidden">
-        
+
                 <div id="orderHistoryContent">
                     <p>Loading your orders...</p>
                 </div>
-        
+
             </div>
-        
+
         </div>
 
     </aside>

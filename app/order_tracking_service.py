@@ -87,7 +87,8 @@ def cancel_order(user_id, order_id):
         conn.execute(
             """
             UPDATE orders
-            SET status = 'CANCELLED'
+            SET status = 'CANCELLED',
+                status_updated_at = CURRENT_TIMESTAMP
             WHERE id = ? AND user_id = ?
             """,
             (order_id, user_id),
@@ -144,7 +145,8 @@ def advance_order_status(user_id, order_id):
         conn.execute(
             """
             UPDATE orders
-            SET status = ?
+            SET status = ?,
+                status_updated_at = CURRENT_TIMESTAMP
             WHERE id = ? AND user_id = ?
             """,
             (next_status, order_id, user_id),

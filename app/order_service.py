@@ -181,9 +181,13 @@ def place_order(
         cursor = conn.execute(
             """
             INSERT INTO orders (
-                user_id, status, total, delivery_address
+                user_id,
+                status,
+                total,
+                delivery_address,
+                status_updated_at
             )
-            VALUES (?, 'PLACED', ?, ?)
+            VALUES (?, 'PLACED', ?, ?, CURRENT_TIMESTAMP)
             """,
             (user_id, total, user["address"]),
         )

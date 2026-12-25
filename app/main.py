@@ -45,6 +45,11 @@ from app.mcp_server import mcp
 from app.agent_service import run_agent
 
 
+import asyncio
+
+from app.order_simulator import run_order_simulator
+
+
 # Create MCP application
 mcp_app = mcp.streamable_http_app(
     streamable_http_path="/",
@@ -56,7 +61,19 @@ mcp_app = mcp.streamable_http_app(
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     async with mcp_app.router.lifespan_context(mcp_app):
-        yield
+        simulator_task = asyncio.create_task(
+            run_order_simulator()
+        )
+
+        try:
+            yield
+        finally:
+            simulator_task.cancel()
+
+            try:
+                await simulator_task
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(
@@ -115,7 +132,9 @@ class PlaceOrderRequest(BaseModel):
 
 
 class AddressRequest(BaseModel):
-    address: str = Field(min_length=5)
+    address: str = Field(min_length=5, max_length=500)
+    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
+    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
 
 class OrderIdRequest(BaseModel):
     order_id: int = Field(gt=0)
@@ -327,27 +346,49 @@ def remove_cart_item_endpoint(
         raise HTTPException(status_code=400, detail=str(error))
 
 
+
 @app.put("/api/me/address")
 def update_delivery_address(
     data: AddressRequest,
     user=Depends(get_current_user),
 ):
+    if (data.latitude is None) != (data.longitude is None):
+        raise HTTPException(
+            status_code=400,
+            detail="Both latitude and longitude must be provided together.",
+        )
+
     conn = get_connection()
 
     try:
         conn.execute(
-            "UPDATE users SET address = ? WHERE id = ?",
-            (data.address, user["id"]),
+            """
+            UPDATE users
+            SET address = ?,
+                latitude = COALESCE(?, latitude),
+                longitude = COALESCE(?, longitude)
+            WHERE id = ?
+            """,
+            (
+                data.address,
+                data.latitude,
+                data.longitude,
+                user["id"],
+            ),
         )
+
         conn.commit()
 
         return {
             "message": "Delivery address updated successfully",
             "address": data.address,
+            "latitude": data.latitude,
+            "longitude": data.longitude,
         }
 
     finally:
         conn.close()
+
 
 
 @app.post("/api/orders/preview")
