@@ -6,7 +6,7 @@ from app.database import get_connection
 def check_diet_and_allergens(dish, user):
     diet = user["diet"]
     blocked_allergens = {
-        item.casefold()
+        item.strip().casefold()
         for item in json.loads(user["allergens"])
     }
 
@@ -22,7 +22,7 @@ def check_diet_and_allergens(dish, user):
             raise ValueError("This dish is not Jain-friendly")
 
     dish_allergens = {
-        item.casefold()
+        item.strip().casefold()
         for item in json.loads(dish["allergens"])
     }
 
@@ -42,6 +42,7 @@ def add_to_cart(user_id, dish_id, quantity):
     conn = get_connection()
 
     try:
+        conn.execute("BEGIN IMMEDIATE")
         user = conn.execute(
             "SELECT * FROM users WHERE id = ?",
             (user_id,),
@@ -235,6 +236,7 @@ def update_cart_item(user_id, dish_id, quantity):
     conn = get_connection()
 
     try:
+        conn.execute("BEGIN IMMEDIATE")
         cart = conn.execute(
             """
             SELECT id FROM carts
@@ -256,6 +258,32 @@ def update_cart_item(user_id, dish_id, quantity):
 
         if not item:
             raise ValueError("Dish not found in your cart")
+
+        user = conn.execute(
+            "SELECT * FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+
+        if not user:
+            raise ValueError("User not found")
+
+        dish = conn.execute(
+            """
+            SELECT d.*, r.is_open
+            FROM dishes d
+            JOIN restaurants r ON r.id = d.restaurant_id
+            WHERE d.id = ?
+            """,
+            (dish_id,),
+        ).fetchone()
+
+        if not dish:
+            raise ValueError("Dish not found")
+
+        if not dish["is_open"]:
+            raise ValueError("This restaurant is currently closed")
+
+        check_diet_and_allergens(dish, user)
 
         conn.execute(
             """
@@ -288,6 +316,7 @@ def remove_cart_item(user_id, dish_id):
     conn = get_connection()
 
     try:
+        conn.execute("BEGIN IMMEDIATE")
         cart = conn.execute(
             """
             SELECT id FROM carts

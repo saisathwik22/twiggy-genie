@@ -65,7 +65,8 @@ def get_menu(restaurant_id, diet="veg", allergens=None):
             dish_allergens = json.loads(dish["allergens"])
 
             normalized_allergens = {
-                item.casefold() for item in dish_allergens
+                item.strip().casefold()
+                for item in dish_allergens
             }
 
             if blocked_allergens.intersection(normalized_allergens):

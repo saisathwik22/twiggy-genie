@@ -188,7 +188,13 @@ def remove_cart_item_tool(
 
 @mcp.tool(
     name="preview_order",
-    description="Preview the authenticated user's cart before placing an order. Returns the total and a confirmation ID."
+    description=(
+        "Preview the authenticated user's cart before placing an order. "
+        "Returns items, quantities, total, budget warnings and a "
+        "single-use confirmation ID valid for 10 minutes. "
+        "Show the preview to the user and obtain explicit confirmation "
+        "before calling place_order. A preview does not place an order."
+    ),
 )
 def preview_order_tool(ctx: Context):
     user = get_authenticated_user(ctx)
@@ -198,7 +204,14 @@ def preview_order_tool(ctx: Context):
 
 @mcp.tool(
     name="place_order",
-    description="Place an order using a valid confirmation ID from preview_order."
+    description=(
+        "Place an order only after the user has reviewed the order "
+        "preview and explicitly confirmed placement. "
+        "Requires a valid confirmation ID from preview_order. "
+        "For orders above Rs. 2000, obtain additional explicit "
+        "confirmation before setting confirm_over_2000 to true. "
+        "Never call this tool automatically or without user consent."
+    ),
 )
 def place_order_tool(
     ctx: Context,

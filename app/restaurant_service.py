@@ -139,7 +139,7 @@ def search_restaurants(
 
             for dish in dishes:
                 dish_allergens = {
-                    item.casefold()
+                    item.strip().casefold()
                     for item in json.loads(dish["allergens"])
                 }
 

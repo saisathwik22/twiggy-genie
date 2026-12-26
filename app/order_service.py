@@ -76,9 +76,10 @@ def preview_order(user_id):
     conn = get_connection()
 
     try:
+        conn.execute("BEGIN IMMEDIATE")
         user, cart, items, total = _get_cart_details(conn, user_id)
 
-        if not user["address"]:
+        if not user["address"] or not user["address"].strip():
             raise ValueError(
                 "Please add a delivery address before placing an order"
             )
@@ -194,6 +195,11 @@ def place_order(
             raise ValueError("Confirmation has expired. Preview your order again")
 
         user, cart, items, total = _get_cart_details(conn, user_id)
+
+        if not user["address"] or not user["address"].strip():
+            raise ValueError(
+                "Please add a delivery address before placing an order"
+            )
 
         if cart["id"] != confirmation["cart_id"]:
             raise ValueError("Your cart has changed. Preview your order again")

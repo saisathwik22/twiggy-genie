@@ -21,6 +21,9 @@ from app.cart_service import update_cart_item
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
+
+from app.order_tracking_service import track_order, cancel_order
+
 @pytest.fixture
 def order_test_user(monkeypatch, tmp_path):
     # Use a separate temporary database for each test.
@@ -709,3 +712,152 @@ def test_concurrent_chat_confirmation_places_only_one_order(
     ) == 1
 
     assert get_pending_confirmation(order_test_user) is None
+
+
+def test_order_revalidates_allergens(order_test_user):
+    preview = preview_order(order_test_user)
+
+    conn = database.get_connection()
+
+    try:
+        conn.execute(
+            "UPDATE dishes SET allergens = ? WHERE id = ?",
+            (json.dumps(["peanut"]), "D_TEST"),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    with pytest.raises(ValueError, match="restricted allergen"):
+        place_order(
+            user_id=order_test_user,
+            confirmation_id=preview["confirmation_id"],
+        )
+
+    assert get_order_history(order_test_user)["orders"] == []
+
+
+def test_order_revalidates_diet(order_test_user):
+    preview = preview_order(order_test_user)
+
+    conn = database.get_connection()
+
+    try:
+        conn.execute(
+            "UPDATE dishes SET veg_type = ? WHERE id = ?",
+            ("nonveg", "D_TEST"),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    with pytest.raises(ValueError, match="not vegetarian"):
+        place_order(
+            user_id=order_test_user,
+            confirmation_id=preview["confirmation_id"],
+        )
+
+    assert get_order_history(order_test_user)["orders"] == []
+
+
+def test_preview_rejects_blank_address(order_test_user):
+    conn = database.get_connection()
+
+    try:
+        conn.execute(
+            "UPDATE users SET address = ? WHERE id = ?",
+            ("   ", order_test_user),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    with pytest.raises(ValueError, match="delivery address"):
+        preview_order(order_test_user)
+
+
+def test_order_revalidates_delivery_address(order_test_user):
+    preview = preview_order(order_test_user)
+
+    conn = database.get_connection()
+
+    try:
+        conn.execute(
+            "UPDATE users SET address = ? WHERE id = ?",
+            ("", order_test_user),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    with pytest.raises(ValueError, match="delivery address"):
+        place_order(
+            user_id=order_test_user,
+            confirmation_id=preview["confirmation_id"],
+        )
+
+    assert get_order_history(order_test_user)["orders"] == []
+
+
+def test_other_user_cannot_track_order(order_test_user):
+    user_id = order_test_user
+
+    preview = preview_order(user_id=user_id)
+
+    order = place_order(
+        user_id=user_id,
+        confirmation_id=preview["confirmation_id"],
+    )
+
+    order_id = order["order_id"]
+
+    # Verify the owner can track the order.
+    result = track_order(
+        user_id=user_id,
+        order_id=order_id,
+    )
+
+    assert result["order_id"] == order_id
+
+    # Another user must not access it.
+    with pytest.raises(ValueError, match="Order not found"):
+        track_order(
+            user_id=user_id + 1,
+            order_id=order_id,
+        )
+
+
+def test_other_user_cannot_cancel_order(order_test_user):
+    user_id = order_test_user
+
+    preview = preview_order(user_id=user_id)
+
+    order = place_order(
+        user_id=user_id,
+        confirmation_id=preview["confirmation_id"],
+    )
+
+    order_id = order["order_id"]
+
+    # Another user attempts cancellation.
+    with pytest.raises(ValueError, match="Order not found"):
+        cancel_order(
+            user_id=user_id + 1,
+            order_id=order_id,
+        )
+
+    # Verify the order remains unchanged.
+    result = track_order(
+        user_id=user_id,
+        order_id=order_id,
+    )
+
+    assert result["status"] == "PLACED"
+
+    # Verify the actual owner can cancel it.
+    cancelled = cancel_order(
+        user_id=user_id,
+        order_id=order_id,
+    )
+
+    assert cancelled["status"] == "CANCELLED"
