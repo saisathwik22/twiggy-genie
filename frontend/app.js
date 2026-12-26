@@ -1243,6 +1243,66 @@ function addChatMessage(message, sender) {
 }
 
 
+
+function getToolLabel(tool) {
+    const labels = {
+        search_restaurants: "Searching restaurants",
+        get_menu: "Retrieving restaurant menu",
+        add_to_cart: "Adding dish to cart",
+        view_cart: "Checking your cart",
+        update_cart_item: "Updating cart",
+        remove_cart_item: "Removing cart item",
+        preview_order: "Preparing order preview",
+        track_order: "Tracking your order",
+        cancel_order: "Processing cancellation"
+    };
+
+    return labels[tool] || `Running ${tool}`;
+}
+
+function addToolActivity(tool) {
+    const container = document.getElementById("toolActivity");
+
+    container.classList.remove("hidden");
+
+    const item = document.createElement("div");
+    item.className = "tool-activity-item active";
+    item.dataset.tool = tool;
+
+    item.innerHTML = `
+        <span class="tool-icon">⚙️</span>
+        <span>${getToolLabel(tool)}...</span>
+        <span class="tool-status">Working</span>
+    `;
+
+    container.appendChild(item);
+
+    return item;
+}
+
+function completeToolActivity(item, success) {
+    if (!item) return;
+
+    item.classList.remove("active");
+    item.classList.add("completed");
+
+    const icon = item.querySelector(".tool-icon");
+    const status = item.querySelector(".tool-status");
+
+    icon.textContent = success ? "✓" : "⚠";
+    status.textContent = success ? "Completed" : "Failed";
+}
+
+function clearToolActivity() {
+    const container = document.getElementById("toolActivity");
+
+    container.innerHTML = "";
+    container.classList.add("hidden");
+}
+
+
+
+
 chatForm.addEventListener("submit", async (event) => {
     event.preventDefault();
 
@@ -1250,6 +1310,7 @@ chatForm.addEventListener("submit", async (event) => {
 
     if (!message || !authToken) return;
 
+    clearToolActivity();
     addChatMessage(message, "user");
 
     messageInput.value = "";
@@ -1263,15 +1324,109 @@ chatForm.addEventListener("submit", async (event) => {
 
     conversationMessages.appendChild(loadingMessage);
 
+    let streamedText = "";
+    let finalResult = null;
+    let activeTool = null;
+
     try {
-        const result = await apiRequest("/api/chat", {
+        const response = await fetch(`${API_BASE}/api/chat/stream`, {
             method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "text/event-stream",
+                "Authorization": `Bearer ${authToken}`
+            },
             body: JSON.stringify({
                 message,
                 history: conversationHistory,
                 confirmation_id: chatConfirmationId
             })
         });
+
+        if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+
+            throw new Error(
+                errorData.detail || "Streaming request failed."
+            );
+        }
+
+        if (!response.body) {
+            throw new Error("Streaming is unavailable.");
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        try {
+            while (true) {
+                const { done, value } = await reader.read();
+
+                buffer += done
+                    ? decoder.decode()
+                    : decoder.decode(value, { stream: true });
+
+                const events = buffer.split("\n\n");
+                buffer = events.pop() || "";
+
+                for (const rawEvent of events) {
+                    const dataLine = rawEvent
+                        .split("\n")
+                        .find(line => line.startsWith("data: "));
+
+                    if (!dataLine) continue;
+
+                    const streamEvent = JSON.parse(dataLine.slice(6));
+
+                    if (streamEvent.type === "tool_call") {
+                        activeTool = addToolActivity(streamEvent.tool);
+                    }
+
+                    else if (streamEvent.type === "tool_result") {
+                        completeToolActivity(
+                            activeTool,
+                            streamEvent.success
+                        );
+
+                        activeTool = null;
+                    }
+
+                    else if (streamEvent.type === "text_delta") {
+                        streamedText += streamEvent.text;
+
+                        loadingMessage.innerHTML = DOMPurify.sanitize(
+                            marked.parse(streamedText, {
+                                gfm: true,
+                                breaks: true
+                            })
+                        );
+
+                        conversationMessages.scrollTop =
+                            conversationMessages.scrollHeight;
+                    }
+
+                    else if (streamEvent.type === "done") {
+                        finalResult = streamEvent;
+                    }
+
+                    else if (streamEvent.type === "error") {
+                        throw new Error(streamEvent.message);
+                    }
+                }
+
+                if (done) break;
+            }
+        } finally {
+            await reader.cancel().catch(() => {});
+            reader.releaseLock();
+        }
+
+        if (!finalResult) {
+            throw new Error("The response stream ended unexpectedly.");
+        }
+
+        const result = finalResult;
 
         if (result.order_preview?.confirmation_id) {
             chatConfirmationId = result.order_preview.confirmation_id;
@@ -1289,13 +1444,13 @@ chatForm.addEventListener("submit", async (event) => {
 
         loadingMessage.innerHTML = DOMPurify.sanitize(html);
 
-        // Clear the previous preview before refreshing the cart.
         currentOrderPreview = null;
-        document.getElementById("orderReviewPanel").classList.add("hidden");
+
+        document.getElementById("orderReviewPanel")
+            .classList.add("hidden");
 
         await loadCart();
 
-        // Display only the new authenticated order preview.
         if (result.order_preview) {
             currentOrderPreview = result.order_preview;
             renderOrderPreview(result.order_preview);
@@ -1305,23 +1460,30 @@ chatForm.addEventListener("submit", async (event) => {
             await loadOrderHistory();
         }
 
-        // Save the successful exchange for future messages.
         conversationHistory.push(
             { role: "user", content: message },
             { role: "assistant", content: result.response }
         );
 
-        // Keep only the latest 20 messages.
         conversationHistory = conversationHistory.slice(-20);
 
     } catch (error) {
+        completeToolActivity(activeTool, false);
+
         loadingMessage.textContent =
             `Sorry, I couldn't process that request: ${error.message}`;
+
+        // A tool may have modified the cart before a stream failed.
+        await loadCart().catch(() => {});
 
     } finally {
         messageInput.disabled = false;
         sendBtn.disabled = false;
         sendBtn.textContent = "➤";
         messageInput.focus();
+
+        conversationMessages.scrollTop =
+            conversationMessages.scrollHeight;
     }
 });
+

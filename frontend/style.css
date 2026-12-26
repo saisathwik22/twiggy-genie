@@ -1505,6 +1505,59 @@ html[data-theme="dark"] .restaurant-filters {
     scroll-behavior: smooth;
 }
 
+
+
+/* LIVE MCP TOOL ACTIVITY */
+
+.tool-activity {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin: 10px 0;
+    padding: 12px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.tool-activity.hidden {
+    display: none;
+}
+
+.tool-activity-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    line-height: 1.5;
+}
+
+.tool-activity-item .tool-icon {
+    font-size: 15px;
+}
+
+.tool-activity-item.completed {
+    color: var(--text);
+}
+
+.tool-activity-item .tool-status {
+    margin-left: auto;
+    font-size: 12px;
+    opacity: 0.8;
+}
+
+.tool-activity-item.active .tool-status {
+    animation: toolPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes toolPulse {
+    50% {
+        opacity: 0.35;
+    }
+}
+
+
 .assistant-message,
 .user-message {
     max-width: 82%;

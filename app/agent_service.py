@@ -3,6 +3,10 @@ import asyncio
 import json
 import os
 
+import logging
+
+logger = logging.getLogger("uvicorn.error")
+
 import httpx2
 
 from mcp import ClientSession
@@ -55,14 +59,21 @@ Delivery-time rules:
 - If the user's GPS location is unavailable, ask them to update their delivery location before making time-sensitive recommendations.
 - If no dishes match the delivery-time limit, explain this and ask whether the user can accept a longer delivery time.
 
+
 Spice-level rules:
 - Spice levels range from 0 (not spicy) to 5 (very spicy).
 - For non-spicy food, use max_spice_level=0.
-- For mild or less spicy food, use max_spice_level=2.
+- For mild food, use max_spice_level=2.
+- "Less spicy than [dish]" means a strictly lower spice level than that dish.
+- If the current dish has spice level 2, less spicy means level 0 or 1, never level 2.
+- "At most", "maximum" and "no more than" are inclusive limits.
+- "Less than", "below" and "lower than" are strict limits.
 - When the user specifies a maximum spice level, use that exact limit.
 - Combine spice filters with price, cuisine and delivery-time filters whenever requested.
 - Never recommend dishes exceeding the user's requested spice limit.
 - Never invent spice levels.
+- Verify every alternative against its actual returned spice_level before recommending it.
+
 
 Clarification rules:
 - Ask a concise clarifying question when the user's request has multiple valid interpretations.
@@ -73,6 +84,11 @@ Clarification rules:
 - If the user explicitly delegates the choice, such as asking for the cheapest option, select according to their criteria.
 - If the user specifies a restaurant, search within that restaurant.
 - If multiple dishes match an add-to-cart request, ask the user to choose before modifying the cart.
+- Different variants of the same dish are distinct choices, even when they have identical names.
+- When multiple variants exist at the specified restaurant, show their prices, spice levels and sizes when available.
+- Never automatically select a variant unless the user explicitly specifies a preference that uniquely identifies it or delegates the choice.
+- Selecting a restaurant does not mean the user has selected a dish variant.
+- Ask exactly one concise clarifying question and wait for the user's answer before calling any cart modification tool.
 - Do not assume the user wants a previously ordered or removed dish unless they explicitly refer to it.
 - Resolve references such as "the first one" using the most recent relevant recommendations.
 - If the requested quantity is unspecified, default to one.
@@ -91,10 +107,25 @@ Cart management rules:
 - Use remove_cart_item when the user requests complete removal of a dish or changes its quantity to zero.
 - If multiple dishes match the user's request, ask which dish they mean before modifying the cart.
 - Never silently remove existing dishes to switch restaurants.
+- When the user requests a substitution, identify the existing cart item using view_cart.
+- Preserve the user's specified restaurant, budget, dietary and allergen restrictions unless the user explicitly changes them.
+- Interpret comparative constraints strictly. For example, "less spicy than level 2" means spice level 0 or 1.
+- Search for alternatives using the available filters and retrieve the full menu when necessary.
+- Verify that every proposed alternative satisfies every requested constraint.
+- If no alternative satisfies all constraints, explain that honestly.
+- Present suitable alternatives and ask the user to choose before modifying the cart.
+- Never remove the original item before the user explicitly selects a replacement.
+- After selection, remove the original item and add the replacement using the correct dish IDs.
+- Verify the resulting cart using view_cart.
 - Use preview_order before asking the user to confirm an order.
 - Clearly communicate the updated cart contents and total.
 - Never claim a cart modification succeeded if the tool failed.
 - Never claim an order has been placed.
+- Always use the exact restaurant ID returned by search_restaurants when calling get_menu.
+- Never construct, guess, substitute or invent restaurant IDs.
+- If a restaurant ID is missing or invalid, repeat the search and use the ID from its result.
+- Use exact dish IDs returned by search_restaurants, get_menu or view_cart.
+
 
 Order confirmation rules:
 - Adding items to a cart does not mean the user has confirmed an order.
@@ -179,6 +210,36 @@ async def generate_response(contents, config):
         contents=contents,
         config=config,
     )
+
+
+
+async def generate_response_stream(contents, config):
+    """Stream Gemini chunks without blocking the event loop."""
+
+    response_stream = await asyncio.to_thread(
+        lambda: client.models.generate_content_stream(
+            model=MODEL_NAME,
+            contents=contents,
+            config=config,
+        )
+    )
+
+    iterator = iter(response_stream)
+
+    def get_next_chunk():
+        try:
+            return True, next(iterator)
+        except StopIteration:
+            return False, None
+
+    while True:
+        has_chunk, chunk = await asyncio.to_thread(get_next_chunk)
+
+        if not has_chunk:
+            break
+
+        yield chunk
+
 
 
 async def run_agent(
@@ -328,6 +389,7 @@ async def run_agent(
                     for function_call in function_calls:
 
                         tool_name = function_call.name
+                        logger.info("Genie requested MCP tool: %s", tool_name)
 
                         # Enforce the allowlist independently of Gemini.
                         if tool_name not in available_tools:
@@ -367,6 +429,219 @@ async def run_agent(
                     )
 
                 return {
+                    "response": (
+                        "I reached the tool-call limit for this request. "
+                        "Please try a simpler request."
+                    ),
+                    "order_preview": order_preview,
+                }
+
+
+
+
+
+async def run_agent_stream(
+    message: str,
+    access_token: str,
+    history: list[dict[str, str]] | None = None,
+):
+    """
+    Stream Gemini responses and MCP tool activity.
+
+    Emits:
+    - tool_call
+    - text_delta
+    - done
+    """
+
+    if not message or not message.strip():
+        raise ValueError("Message cannot be empty.")
+
+    if not access_token:
+        raise ValueError("Authentication token is required.")
+
+    async with httpx2.AsyncClient(
+        headers={"Authorization": f"Bearer {access_token}"},
+        timeout=httpx2.Timeout(30.0, read=300.0),
+    ) as http_client:
+
+        async with streamable_http_client(
+            MCP_SERVER_URL,
+            http_client=http_client,
+        ) as streams:
+
+            read_stream, write_stream = streams
+
+            async with ClientSession(
+                read_stream, write_stream
+            ) as session:
+
+                await session.initialize()
+
+                tool_result = await session.list_tools()
+
+                available_tools = {
+                    tool.name: tool
+                    for tool in tool_result.tools
+                    if tool.name in ALLOWED_TOOLS
+                }
+
+                if not available_tools:
+                    raise RuntimeError("No approved MCP tools found.")
+
+                declarations = []
+
+                for tool in available_tools.values():
+                    schema = (
+                        getattr(tool, "inputSchema", None)
+                        or getattr(tool, "input_schema", None)
+                        or {"type": "object", "properties": {}}
+                    )
+
+                    declarations.append(
+                        types.FunctionDeclaration(
+                            name=tool.name,
+                            description=tool.description or "Execute an MCP tool.",
+                            parameters_json_schema=schema,
+                        )
+                    )
+
+                config = types.GenerateContentConfig(
+                    system_instruction=SYSTEM_INSTRUCTION,
+                    tools=[
+                        types.Tool(function_declarations=declarations)
+                    ],
+                    temperature=0.3,
+                )
+
+                contents = []
+
+                for item in (history or [])[-20:]:
+                    role = item.get("role")
+                    content = item.get("content", "")
+
+                    if role not in {"user", "assistant"}:
+                        raise ValueError("Invalid conversation history role.")
+
+                    if not isinstance(content, str) or not content.strip():
+                        raise ValueError("Invalid conversation history content.")
+
+                    if len(content) > 4000:
+                        raise ValueError("Conversation history message is too long.")
+
+                    contents.append(
+                        types.Content(
+                            role="model" if role == "assistant" else "user",
+                            parts=[types.Part.from_text(text=content)],
+                        )
+                    )
+
+                contents.append(
+                    types.Content(
+                        role="user",
+                        parts=[types.Part.from_text(text=message)],
+                    )
+                )
+
+                order_preview = None
+                complete_response = ""
+
+                for _ in range(MAX_TOOL_ROUNDS):
+
+                    model_parts = []
+                    function_calls = []
+
+                    async for chunk in generate_response_stream(
+                        contents,
+                        config,
+                    ):
+                        for candidate in (chunk.candidates or []):
+                            if not candidate.content:
+                                continue
+
+                            for part in (candidate.content.parts or []):
+
+                                model_parts.append(part)
+
+                                if part.text and not part.thought and not part.function_call:
+                                    complete_response += part.text
+                            
+                                    yield {
+                                        "type": "text_delta",
+                                        "text": part.text,
+                                    }
+
+                    for part in model_parts:
+                        if part.function_call:
+                            function_calls.append(part.function_call)
+
+                    if not function_calls:
+                        yield {
+                            "type": "done",
+                            "response": complete_response,
+                            "order_preview": order_preview,
+                        }
+                        return
+
+                    contents.append(
+                        types.Content(
+                            role="model",
+                            parts=model_parts,
+                        )
+                    )
+
+                    tool_parts = []
+
+                    for function_call in function_calls:
+
+                        tool_name = function_call.name
+
+                        if tool_name not in available_tools:
+                            tool_output = {
+                                "error": "This tool is not permitted."
+                            }
+
+                        else:
+                            yield {
+                                "type": "tool_call",
+                                "tool": tool_name,
+                            }
+
+                            result = await session.call_tool(
+                                tool_name,
+                                arguments=dict(function_call.args or {}),
+                            )
+
+                            tool_output = extract_tool_result(result)
+
+                            yield {
+                                "type": "tool_result",
+                                "tool": tool_name,
+                                "success": not result.is_error,
+                            }
+
+                            if (
+                                tool_name == "preview_order"
+                                and not result.is_error
+                            ):
+                                order_preview = tool_output
+
+                        tool_parts.append(
+                            types.Part.from_function_response(
+                                name=tool_name,
+                                response={"result": tool_output},
+                            )
+                        )
+
+                    contents.append(
+                        types.Content(
+                            role="user",
+                            parts=tool_parts,
+                        )
+                    )
+
+                yield {
+                    "type": "done",
                     "response": (
                         "I reached the tool-call limit for this request. "
                         "Please try a simpler request."

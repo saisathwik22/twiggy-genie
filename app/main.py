@@ -1,7 +1,10 @@
 from typing import Optional
 
+import json
+import logging
+
 from fastapi import FastAPI, Query, HTTPException, Depends
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 
@@ -42,7 +45,7 @@ from contextlib import asynccontextmanager
 from app.mcp_server import mcp
 
 
-from app.agent_service import run_agent
+from app.agent_service import run_agent, run_agent_stream
 
 
 import asyncio
@@ -53,6 +56,8 @@ from app.chat_confirmation_service import (
     handle_chat_confirmation,
     save_pending_confirmation,
 )
+
+logger = logging.getLogger(__name__)
 
 
 # Create MCP application
@@ -569,6 +574,164 @@ async def chat_with_genie(
             status_code=502,
             detail="Twiggy Genie could not process your request. Please try again.",
         )
+
+
+
+
+@app.post("/api/chat/stream")
+async def chat_with_genie_stream(
+    data: ChatRequest,
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
+    user=Depends(get_current_user),
+):
+    async def event_stream():
+
+        try:
+            # Validate conversation history.
+            for item in data.history:
+                if item.get("role") not in {"user", "assistant"}:
+                    raise ValueError("Invalid conversation history role.")
+
+                content = item.get("content", "")
+
+                if not content or len(content) > 4000:
+                    raise ValueError("Invalid conversation history content.")
+
+            # Handle explicit order confirmation through the existing
+            # secure backend confirmation service.
+            confirmation_result = handle_chat_confirmation(
+                user_id=user["id"],
+                message=data.message,
+                reviewed_confirmation_id=data.confirmation_id,
+            )
+
+            if confirmation_result is not None:
+                yield (
+                    "data: "
+                    + json.dumps({
+                        "type": "done",
+                        **confirmation_result,
+                        "user": {
+                            "name": user["name"],
+                            "city": user["city"],
+                        },
+                    }, ensure_ascii=False)
+                    + "\n\n"
+                )
+                return
+
+            # Run the streaming agent.
+            async for agent_event in run_agent_stream(
+                message=data.message,
+                access_token=credentials.credentials,
+                history=data.history,
+            ):
+
+                if agent_event["type"] in {
+                    "tool_call",
+                    "tool_result",
+                    "text_delta",
+                }:
+                    yield (
+                        "data: "
+                        + json.dumps(agent_event, ensure_ascii=False)
+                        + "\n\n"
+                    )
+
+                elif agent_event["type"] == "done":
+
+                    order_preview = agent_event.get("order_preview")
+
+                    if order_preview:
+                        save_pending_confirmation(
+                            user_id=user["id"],
+                            preview=order_preview,
+                        )
+
+                        lines = ["**Order preview**", ""]
+
+                        for item in order_preview["items"]:
+                            lines.append(
+                                f"- {item['dish_name']} × {item['quantity']}"
+                                f" — ₹{item['subtotal']:.2f}"
+                            )
+
+                        lines.append(
+                            f"\n**Total: ₹{order_preview['total']:.2f}**"
+                        )
+
+                        if order_preview["over_budget"]:
+                            lines.append(
+                                "\n⚠️ This order exceeds your preferred budget."
+                            )
+
+                        if order_preview["requires_extra_confirmation"]:
+                            lines.append(
+                                "\n⚠️ Orders above ₹2,000 require "
+                                "additional confirmation."
+                            )
+
+                        lines.append(
+                            "\nType **Confirm order** to proceed."
+                        )
+
+                        lines.append(
+                            "This preview expires in 10 minutes."
+                        )
+
+                        final_response = "\n".join(lines)
+
+                    else:
+                        final_response = agent_event["response"]
+
+                    yield (
+                        "data: "
+                        + json.dumps({
+                            "type": "done",
+                            "response": final_response,
+                            "order_preview": order_preview,
+                            "user": {
+                                "name": user["name"],
+                                "city": user["city"],
+                            },
+                        }, ensure_ascii=False)
+                        + "\n\n"
+                    )
+
+        except ValueError as error:
+            yield (
+                "data: "
+                + json.dumps({
+                    "type": "error",
+                    "message": str(error),
+                }, ensure_ascii=False)
+                + "\n\n"
+            )
+
+        except Exception:
+            logger.exception("Genie streaming request failed")
+
+            yield (
+                "data: "
+                + json.dumps({
+                    "type": "error",
+                    "message": (
+                        "Twiggy Genie could not process your request. "
+                        "Please try again."
+                    ),
+                }, ensure_ascii=False)
+                + "\n\n"
+            )
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
 
 
 
