@@ -49,6 +49,11 @@ import asyncio
 
 from app.order_simulator import run_order_simulator
 
+from app.chat_confirmation_service import (
+    handle_chat_confirmation,
+    save_pending_confirmation,
+)
+
 
 # Create MCP application
 mcp_app = mcp.streamable_http_app(
@@ -108,6 +113,10 @@ class ChatRequest(BaseModel):
     history: list[dict[str, str]] = Field(
         default_factory=list,
         max_length=20,
+    )
+    confirmation_id: Optional[str] = Field(
+        default=None,
+        max_length=128,
     )
 
 
@@ -476,11 +485,67 @@ async def chat_with_genie(
             if not content or len(content) > 4000:
                 raise ValueError("Invalid conversation history content.")
 
+        confirmation_result = handle_chat_confirmation(
+            user_id=user["id"],
+            message=data.message,
+            reviewed_confirmation_id=data.confirmation_id,
+        )
+
+        if confirmation_result is not None:
+            return {
+                **confirmation_result,
+                "user": {
+                    "name": user["name"],
+                    "city": user["city"],
+                },
+            }
+
         agent_result = await run_agent(
             message=data.message,
             access_token=credentials.credentials,
             history=data.history,
         )
+
+        order_preview = agent_result.get("order_preview")
+
+        if order_preview:
+            save_pending_confirmation(
+                user_id=user["id"],
+                preview=order_preview,
+            )
+
+            lines = ["**Order preview**", ""]
+
+            for item in order_preview["items"]:
+                lines.append(
+                    f"- {item['dish_name']} × {item['quantity']}"
+                    f" — ₹{item['subtotal']:.2f}"
+                )
+
+            lines.append(
+                f"\n**Total: ₹{order_preview['total']:.2f}**"
+            )
+
+            if order_preview["over_budget"]:
+                lines.append(
+                    "\n⚠️ This order exceeds your preferred budget."
+                )
+
+            if order_preview["requires_extra_confirmation"]:
+                lines.append(
+                    "\n⚠️ Orders above ₹2,000 require "
+                    "additional confirmation."
+                )
+
+            lines.append(
+                "\nType **Confirm order** to proceed."
+            )
+
+            lines.append(
+                "This preview expires in 10 minutes."
+            )
+
+            agent_result["response"] = "\n".join(lines)
 
         return {
             "response": agent_result["response"],

@@ -109,3 +109,63 @@ def test_agent_cannot_place_orders():
     assert "place_order" not in ALLOWED_TOOLS
     assert "cancel_order" not in ALLOWED_TOOLS
     assert "track_order" not in ALLOWED_TOOLS
+
+
+
+def test_chat_confirmation_bypasses_agent(
+    client, user_a_token, monkeypatch
+):
+    async def forbidden_agent(*args, **kwargs):
+        pytest.fail("Confirmation must not invoke Gemini")
+
+    monkeypatch.setattr(
+        "app.main.run_agent",
+        forbidden_agent,
+    )
+
+    response = client.post(
+        "/api/chat",
+        headers={
+            "Authorization": f"Bearer {user_a_token}"
+        },
+        json={"message": "Confirm order"},
+    )
+
+    assert response.status_code == 200
+    assert "no pending order" in response.json()["response"].lower()
+
+
+def test_chat_cancellation_bypasses_agent(
+    client, user_a_token, monkeypatch
+):
+    async def forbidden_agent(*args, **kwargs):
+        pytest.fail("Checkout cancellation must not invoke Gemini")
+
+    monkeypatch.setattr(
+        "app.main.run_agent",
+        forbidden_agent,
+    )
+
+    response = client.post(
+        "/api/chat",
+        headers={
+            "Authorization": f"Bearer {user_a_token}"
+        },
+        json={"message": "Cancel checkout"},
+    )
+
+    assert response.status_code == 200
+    assert "checkout cancelled" in response.json()["response"].lower()
+    assert response.json()["order_preview"] is None
+
+
+def test_chat_confirmation_requires_authentication(client):
+    response = client.post(
+        "/api/chat",
+        json={
+            "message": "Confirm order",
+            "confirmation_id": "fake-confirmation-id",
+        },
+    )
+
+    assert response.status_code == 401

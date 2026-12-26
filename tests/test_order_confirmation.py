@@ -9,6 +9,18 @@ from app.order_service import preview_order, place_order
 
 from app.order_tracking_service import get_order_history
 
+
+from app.chat_confirmation_service import (
+    handle_chat_confirmation,
+    save_pending_confirmation,
+    get_pending_confirmation,
+)
+
+from app.cart_service import update_cart_item
+
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
 @pytest.fixture
 def order_test_user(monkeypatch, tmp_path):
     # Use a separate temporary database for each test.
@@ -367,3 +379,333 @@ def test_order_history_does_not_expose_other_users_orders(order_test_user):
     result = get_order_history(user_a_id)
 
     assert result == {"orders": []}
+
+
+
+def test_chat_confirmation_without_preview(order_test_user):
+    result = handle_chat_confirmation(
+        order_test_user,
+        "Confirm order",
+    )
+
+    assert "no pending order" in result["response"].lower()
+    assert get_order_history(order_test_user)["orders"] == []
+
+
+def test_chat_confirmation_places_order_once(order_test_user):
+    preview = preview_order(order_test_user)
+    save_pending_confirmation(order_test_user, preview)
+
+    result = handle_chat_confirmation(
+        order_test_user,
+        "Confirm order",
+        preview["confirmation_id"],
+    )
+
+    assert result["order"]["status"] == "PLACED"
+    assert result["order"]["total"] == 300
+    assert get_pending_confirmation(order_test_user) is None
+
+    duplicate = handle_chat_confirmation(
+        order_test_user,
+        "Confirm order",
+        preview["confirmation_id"],
+    )
+
+    assert "no pending order" in duplicate["response"].lower()
+    assert len(get_order_history(order_test_user)["orders"]) == 1
+
+
+def test_chat_cancelled_token_cannot_place_order(order_test_user):
+    preview = preview_order(order_test_user)
+    save_pending_confirmation(order_test_user, preview)
+
+    result = handle_chat_confirmation(
+        order_test_user,
+        "Cancel checkout",
+        preview["confirmation_id"],
+    )
+
+    assert "checkout cancelled" in result["response"].lower()
+    assert get_pending_confirmation(order_test_user) is None
+
+    with pytest.raises(ValueError, match="already been used"):
+        place_order(
+            user_id=order_test_user,
+            confirmation_id=preview["confirmation_id"],
+        )
+
+    assert get_order_history(order_test_user)["orders"] == []
+
+
+def test_chat_rejects_incorrect_confirmation_id(order_test_user):
+    preview = preview_order(order_test_user)
+    save_pending_confirmation(order_test_user, preview)
+
+    result = handle_chat_confirmation(
+        order_test_user,
+        "Confirm order",
+        "incorrect-confirmation-id",
+    )
+
+    assert "does not match" in result["response"].lower()
+    assert get_order_history(order_test_user)["orders"] == []
+
+
+def test_chat_modified_cart_invalidates_confirmation(order_test_user):
+    preview = preview_order(order_test_user)
+    save_pending_confirmation(order_test_user, preview)
+
+    update_cart_item(
+        user_id=order_test_user,
+        dish_id="D_TEST",
+        quantity=2,
+    )
+
+    result = handle_chat_confirmation(
+        order_test_user,
+        "Confirm order",
+        preview["confirmation_id"],
+    )
+
+    assert "cart has changed" in result["response"].lower()
+    assert get_pending_confirmation(order_test_user) is None
+    assert get_order_history(order_test_user)["orders"] == []
+
+
+
+
+def test_chat_expensive_order_requires_two_confirmations(order_test_user):
+    update_cart_item(
+        user_id=order_test_user,
+        dish_id="D_TEST",
+        quantity=8,
+    )
+
+    preview = preview_order(order_test_user)
+    save_pending_confirmation(order_test_user, preview)
+
+    confirmation_id = preview["confirmation_id"]
+
+    assert preview["total"] == 2400
+    assert preview["requires_extra_confirmation"] is True
+
+    # Additional approval cannot come before first approval.
+    premature = handle_chat_confirmation(
+        order_test_user,
+        "Confirm expensive order",
+        confirmation_id,
+    )
+
+    assert "order" not in premature
+    assert premature["retain_confirmation"] is True
+    assert get_order_history(order_test_user)["orders"] == []
+
+    first = handle_chat_confirmation(
+        order_test_user,
+        "Confirm order",
+        confirmation_id,
+    )
+
+    assert first["awaiting_extra_confirmation"] is True
+    assert get_order_history(order_test_user)["orders"] == []
+
+    # Repeating the first approval must not place the order.
+    repeated = handle_chat_confirmation(
+        order_test_user,
+        "Confirm order",
+        confirmation_id,
+    )
+
+    assert repeated["awaiting_extra_confirmation"] is True
+    assert get_order_history(order_test_user)["orders"] == []
+
+    final = handle_chat_confirmation(
+        order_test_user,
+        "Confirm expensive order",
+        confirmation_id,
+    )
+
+    assert final["order"]["status"] == "PLACED"
+    assert final["order"]["total"] == 2400
+    assert get_pending_confirmation(order_test_user) is None
+    assert len(get_order_history(order_test_user)["orders"]) == 1
+
+
+def test_chat_expired_confirmation_is_rejected(order_test_user):
+    preview = preview_order(order_test_user)
+    save_pending_confirmation(order_test_user, preview)
+
+    conn = database.get_connection()
+
+    try:
+        conn.execute(
+            """
+            UPDATE confirmations
+            SET expires_at = ?
+            WHERE id = ?
+            """,
+            (
+                "2020-01-01T00:00:00+00:00",
+                preview["confirmation_id"],
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    result = handle_chat_confirmation(
+        order_test_user,
+        "Confirm order",
+        preview["confirmation_id"],
+    )
+
+    assert "expired" in result["response"].lower()
+    assert get_pending_confirmation(order_test_user) is None
+    assert get_order_history(order_test_user)["orders"] == []
+
+
+def test_chat_missing_confirmation_id_is_rejected(order_test_user):
+    preview = preview_order(order_test_user)
+    save_pending_confirmation(order_test_user, preview)
+
+    result = handle_chat_confirmation(
+        order_test_user,
+        "Confirm order",
+    )
+
+    assert "does not match" in result["response"].lower()
+    assert get_order_history(order_test_user)["orders"] == []
+
+
+def test_chat_unrelated_message_invalidates_confirmation(order_test_user):
+    preview = preview_order(order_test_user)
+    save_pending_confirmation(order_test_user, preview)
+
+    result = handle_chat_confirmation(
+        order_test_user,
+        "Show me some restaurants",
+        preview["confirmation_id"],
+    )
+
+    assert result is None
+    assert get_pending_confirmation(order_test_user) is None
+
+    with pytest.raises(ValueError, match="already been used"):
+        place_order(
+            user_id=order_test_user,
+            confirmation_id=preview["confirmation_id"],
+        )
+
+    assert get_order_history(order_test_user)["orders"] == []
+
+
+
+
+def test_chat_rejects_replaced_preview(order_test_user):
+    first_preview = preview_order(order_test_user)
+    save_pending_confirmation(order_test_user, first_preview)
+
+    second_preview = preview_order(order_test_user)
+    save_pending_confirmation(order_test_user, second_preview)
+
+    assert (
+        first_preview["confirmation_id"]
+        != second_preview["confirmation_id"]
+    )
+
+    result = handle_chat_confirmation(
+        order_test_user,
+        "Confirm order",
+        first_preview["confirmation_id"],
+    )
+
+    assert "does not match" in result["response"].lower()
+    assert get_order_history(order_test_user)["orders"] == []
+
+    pending = get_pending_confirmation(order_test_user)
+
+    assert (
+        pending["confirmation_id"]
+        == second_preview["confirmation_id"]
+    )
+
+    result = handle_chat_confirmation(
+        order_test_user,
+        "Confirm order",
+        second_preview["confirmation_id"],
+    )
+
+    assert result["order"]["status"] == "PLACED"
+    assert len(get_order_history(order_test_user)["orders"]) == 1
+
+
+
+
+def test_replaced_chat_token_cannot_place_order(order_test_user):
+    first_preview = preview_order(order_test_user)
+    save_pending_confirmation(order_test_user, first_preview)
+
+    second_preview = preview_order(order_test_user)
+    save_pending_confirmation(order_test_user, second_preview)
+
+    # The replaced token must not work through direct order placement.
+    with pytest.raises(ValueError, match="already been used"):
+        place_order(
+            user_id=order_test_user,
+            confirmation_id=first_preview["confirmation_id"],
+        )
+
+    assert get_order_history(order_test_user)["orders"] == []
+
+    # The latest confirmation must remain valid.
+    result = handle_chat_confirmation(
+        order_test_user,
+        "Confirm order",
+        second_preview["confirmation_id"],
+    )
+
+    assert result["order"]["status"] == "PLACED"
+    assert len(get_order_history(order_test_user)["orders"]) == 1
+
+
+
+def test_concurrent_chat_confirmation_places_only_one_order(
+    order_test_user,
+):
+    preview = preview_order(order_test_user)
+    save_pending_confirmation(order_test_user, preview)
+
+    confirmation_id = preview["confirmation_id"]
+    barrier = Barrier(2)
+
+    def confirm():
+        barrier.wait(timeout=5)
+
+        return handle_chat_confirmation(
+            order_test_user,
+            "Confirm order",
+            confirmation_id,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(confirm)
+        second = executor.submit(confirm)
+
+        results = [
+            first.result(timeout=15),
+            second.result(timeout=15),
+        ]
+
+    successful_orders = [
+        result for result in results
+        if "order" in result
+    ]
+
+    assert len(successful_orders) == 1
+
+    assert len(
+        get_order_history(order_test_user)["orders"]
+    ) == 1
+
+    assert get_pending_confirmation(order_test_user) is None

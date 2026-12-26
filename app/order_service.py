@@ -134,6 +134,7 @@ def place_order(
     user_id,
     confirmation_id,
     confirm_over_2000=False,
+    require_chat_confirmation=False,
 ):
     if not confirmation_id:
         raise ValueError("A valid confirmation ID is required")
@@ -142,6 +143,33 @@ def place_order(
 
     try:
         conn.execute("BEGIN IMMEDIATE")
+
+        if require_chat_confirmation:
+            pending = conn.execute(
+                """
+                SELECT *
+                FROM chat_confirmations
+                WHERE user_id = ?
+                  AND confirmation_id = ?
+                """,
+                (user_id, confirmation_id),
+            ).fetchone()
+
+            if not pending:
+                raise ValueError(
+                    "Pending confirmation has changed. "
+                    "Please preview your order again."
+                )
+
+            if pending["requires_extra_confirmation"]:
+                if (
+                    pending["stage"]
+                    != "AWAITING_EXTRA_CONFIRMATION"
+                    or not confirm_over_2000
+                ):
+                    raise ValueError(
+                        "Additional confirmation is required."
+                    )
 
         confirmation = conn.execute(
             """

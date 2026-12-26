@@ -124,6 +124,20 @@ def init_db():
             FOREIGN KEY (cart_id) REFERENCES carts(id)
         );
 
+        CREATE TABLE IF NOT EXISTS chat_confirmations (
+            user_id INTEGER PRIMARY KEY,
+            confirmation_id TEXT NOT NULL,
+            requires_extra_confirmation INTEGER NOT NULL DEFAULT 0,
+            stage TEXT NOT NULL DEFAULT 'AWAITING_CONFIRMATION'
+                CHECK(stage IN (
+                    'AWAITING_CONFIRMATION',
+                    'AWAITING_EXTRA_CONFIRMATION'
+                )),
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id),
+            FOREIGN KEY (confirmation_id) REFERENCES confirmations(id)
+        );
+
         CREATE INDEX IF NOT EXISTS idx_restaurants_city
         ON restaurants(city);
 

@@ -1,6 +1,8 @@
 
 const API_BASE = "";
 
+let chatConfirmationId = null;
+
 let authMode = "login";
 let authToken = null;
 let currentUser = null;
@@ -202,6 +204,8 @@ function showApplication() {
 function logout() {
     authToken = null;
     currentUser = null;
+
+    chatConfirmationId = null;
 
     signupLatitude = null;
     signupLongitude = null;
@@ -1264,9 +1268,19 @@ chatForm.addEventListener("submit", async (event) => {
             method: "POST",
             body: JSON.stringify({
                 message,
-                history: conversationHistory
+                history: conversationHistory,
+                confirmation_id: chatConfirmationId
             })
         });
+
+        if (result.order_preview?.confirmation_id) {
+            chatConfirmationId = result.order_preview.confirmation_id;
+        } else if (
+            !result.awaiting_extra_confirmation &&
+            !result.retain_confirmation
+        ) {
+            chatConfirmationId = null;
+        }
 
         const html = marked.parse(result.response, {
             gfm: true,
@@ -1275,15 +1289,20 @@ chatForm.addEventListener("submit", async (event) => {
 
         loadingMessage.innerHTML = DOMPurify.sanitize(html);
 
+        // Clear the previous preview before refreshing the cart.
+        currentOrderPreview = null;
+        document.getElementById("orderReviewPanel").classList.add("hidden");
+
         await loadCart();
 
-        // Display the authenticated MCP order preview when available.
+        // Display only the new authenticated order preview.
         if (result.order_preview) {
             currentOrderPreview = result.order_preview;
             renderOrderPreview(result.order_preview);
-        } else {
-            currentOrderPreview = null;
-            document.getElementById("orderReviewPanel").classList.add("hidden");
+        }
+
+        if (result.order?.order_id) {
+            await loadOrderHistory();
         }
 
         // Save the successful exchange for future messages.

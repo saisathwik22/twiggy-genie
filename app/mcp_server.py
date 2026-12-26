@@ -5,6 +5,8 @@ from app.auth_service import get_user_from_token
 
 from app.cart_service import add_to_cart as add_to_cart_service
 from app.cart_service import view_cart as view_cart_service
+from app.cart_service import update_cart_item as update_cart_item_service
+from app.cart_service import remove_cart_item as remove_cart_item_service
 
 from app.order_service import preview_order as preview_order_service
 from app.order_service import place_order as place_order_service
@@ -138,6 +140,49 @@ def view_cart_tool(ctx: Context):
     user = get_authenticated_user(ctx)
 
     return view_cart_service(user_id=user["id"])
+
+
+
+@mcp.tool(
+    name="update_cart_item",
+    description=(
+        "Set the quantity of an existing dish in the authenticated "
+        "user's cart. Quantity must be between 1 and 20. "
+        "Use view_cart to identify the correct dish ID."
+    ),
+)
+def update_cart_item_tool(
+    ctx: Context,
+    dish_id: str,
+    quantity: int,
+):
+    user = get_authenticated_user(ctx)
+
+    return update_cart_item_service(
+        user_id=user["id"],
+        dish_id=dish_id,
+        quantity=quantity,
+    )
+
+
+@mcp.tool(
+    name="remove_cart_item",
+    description=(
+        "Remove a dish completely from the authenticated user's cart. "
+        "Use view_cart to identify the correct dish ID."
+    ),
+)
+def remove_cart_item_tool(
+    ctx: Context,
+    dish_id: str,
+):
+    user = get_authenticated_user(ctx)
+
+    return remove_cart_item_service(
+        user_id=user["id"],
+        dish_id=dish_id,
+    )
+
 
 
 
