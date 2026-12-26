@@ -14,6 +14,15 @@ from app.order_service import place_order as place_order_service
 from app.order_tracking_service import track_order as track_order_service
 from app.order_tracking_service import cancel_order as cancel_order_service
 
+from app.mcp_schemas import (
+    SearchRestaurantsResponse,
+    MenuResponse,
+    CartResponse,
+    OrderPreviewResponse,
+    PlaceOrderResponse,
+    TrackOrderResponse,
+    CancelOrderResponse,
+)
 
 # Create the MCP server
 mcp = MCPServer(
@@ -61,6 +70,7 @@ from app.menu_service import get_menu as get_menu_service
         "Delivery-time filtering requires the user's GPS location. "
         "Spice levels range from 0 (not spicy) to 5 (very spicy)."
     ),
+    structured_output=True,
 )
 def search_restaurants_tool(
     ctx: Context,
@@ -70,7 +80,7 @@ def search_restaurants_tool(
     min_rating: float | None = None,
     max_delivery_minutes: int | None = None,
     max_spice_level: int | None = None,
-):
+) -> SearchRestaurantsResponse:
     user = get_authenticated_user(ctx)
 
     if max_delivery_minutes is not None and max_delivery_minutes < 1:
@@ -80,7 +90,7 @@ def search_restaurants_tool(
         if not 0 <= max_spice_level <= 5:
             raise ValueError("Spice level must be between 0 and 5.")
 
-    return search_restaurants_service(
+    restaurants = search_restaurants_service(
         city=city or user["city"],
         cuisine=cuisine or None,
         diet=user["diet"],
@@ -92,54 +102,68 @@ def search_restaurants_tool(
         max_delivery_minutes=max_delivery_minutes,
         max_spice_level=max_spice_level,
     )
+    return SearchRestaurantsResponse(
+        restaurants=restaurants,
+    )
 
 
 
 
 @mcp.tool(
     name="get_menu",
-    description="Get a restaurant menu filtered using the authenticated user's dietary and allergen profile."
+    description="Get a restaurant menu filtered using the authenticated user's dietary and allergen profile.",
+    structured_output=True,
 )
 def get_menu_tool(
     ctx: Context,
     restaurant_id: str,
-):
+) -> MenuResponse:
     user = get_authenticated_user(ctx)
 
-    return get_menu_service(
+    result = get_menu_service(
         restaurant_id=restaurant_id,
         diet=user["diet"],
         allergens=user["allergens"],
     )
 
+    if result is None:
+        raise ValueError("Restaurant not found.")
+
+    return MenuResponse.model_validate(result)
+
 
 
 @mcp.tool(
     name="add_to_cart",
-    description="Add a dish to the authenticated user's shopping cart."
+    description="Add a dish to the authenticated user's shopping cart.",
+    structured_output=True,
 )
 def add_to_cart_tool(
     ctx: Context,
     dish_id: str,
     quantity: int = 1,
-):
+) -> CartResponse:
     user = get_authenticated_user(ctx)
 
-    return add_to_cart_service(
+    result = add_to_cart_service(
         user_id=user["id"],
         dish_id=dish_id,
         quantity=quantity,
     )
 
+    return CartResponse.model_validate(result)
 
 @mcp.tool(
     name="view_cart",
-    description="View the authenticated user's current shopping cart."
+    description="View the authenticated user's current shopping cart.",
+    structured_output=True,
 )
-def view_cart_tool(ctx: Context):
+def view_cart_tool(ctx: Context) -> CartResponse:
     user = get_authenticated_user(ctx)
 
-    return view_cart_service(user_id=user["id"])
+    result = view_cart_service(user_id=user["id"])
+
+    return CartResponse.model_validate(result)
 
 
 
@@ -150,19 +174,22 @@ def view_cart_tool(ctx: Context):
         "user's cart. Quantity must be between 1 and 20. "
         "Use view_cart to identify the correct dish ID."
     ),
+    structured_output=True,
 )
 def update_cart_item_tool(
     ctx: Context,
     dish_id: str,
     quantity: int,
-):
+) -> CartResponse:
     user = get_authenticated_user(ctx)
 
-    return update_cart_item_service(
+    result = update_cart_item_service(
         user_id=user["id"],
         dish_id=dish_id,
         quantity=quantity,
     )
+
+    return CartResponse.model_validate(result)
 
 
 @mcp.tool(
@@ -171,17 +198,20 @@ def update_cart_item_tool(
         "Remove a dish completely from the authenticated user's cart. "
         "Use view_cart to identify the correct dish ID."
     ),
+    structured_output=True,
 )
 def remove_cart_item_tool(
     ctx: Context,
     dish_id: str,
-):
+) -> CartResponse:
     user = get_authenticated_user(ctx)
 
-    return remove_cart_item_service(
+    result = remove_cart_item_service(
         user_id=user["id"],
         dish_id=dish_id,
     )
+
+    return CartResponse.model_validate(result)
 
 
 
@@ -195,11 +225,15 @@ def remove_cart_item_tool(
         "Show the preview to the user and obtain explicit confirmation "
         "before calling place_order. A preview does not place an order."
     ),
+    structured_output=True,
 )
-def preview_order_tool(ctx: Context):
+def preview_order_tool(ctx: Context) -> OrderPreviewResponse:
     user = get_authenticated_user(ctx)
 
-    return preview_order_service(user_id=user["id"])
+    result = preview_order_service(user_id=user["id"])
+
+    return OrderPreviewResponse.model_validate(result)
+
 
 
 @mcp.tool(
@@ -212,49 +246,59 @@ def preview_order_tool(ctx: Context):
         "confirmation before setting confirm_over_2000 to true. "
         "Never call this tool automatically or without user consent."
     ),
+    structured_output=True,
 )
 def place_order_tool(
     ctx: Context,
     confirmation_id: str,
     confirm_over_2000: bool = False,
-):
+) -> PlaceOrderResponse:
     user = get_authenticated_user(ctx)
 
-    return place_order_service(
+    result = place_order_service(
         user_id=user["id"],
         confirmation_id=confirmation_id,
         confirm_over_2000=confirm_over_2000,
     )
 
+    return PlaceOrderResponse.model_validate(result)
+
 
 
 @mcp.tool(
     name="track_order",
-    description="Track an order belonging to the authenticated user."
+    description="Track an order belonging to the authenticated user.",
+    structured_output=True,
 )
 def track_order_tool(
     ctx: Context,
     order_id: int,
-):
+) -> TrackOrderResponse:
     user = get_authenticated_user(ctx)
 
-    return track_order_service(
+    result = track_order_service(
         user_id=user["id"],
         order_id=order_id,
     )
+
+    return TrackOrderResponse.model_validate(result)
+
 
 
 @mcp.tool(
     name="cancel_order",
-    description="Cancel an order belonging to the authenticated user, if its status permits cancellation."
+    description="Cancel an order belonging to the authenticated user, if its status permits cancellation.",
+    structured_output=True,
 )
 def cancel_order_tool(
     ctx: Context,
     order_id: int,
-):
+) -> CancelOrderResponse:
     user = get_authenticated_user(ctx)
 
-    return cancel_order_service(
+    result = cancel_order_service(
         user_id=user["id"],
         order_id=order_id,
     )
+
+    return CancelOrderResponse.model_validate(result)

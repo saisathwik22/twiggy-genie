@@ -28,6 +28,8 @@ ALLOWED_TOOLS = {
     "update_cart_item",
     "remove_cart_item",
     "preview_order",
+    "track_order",
+    "cancel_order",
 }
 
 MAX_TOOL_ROUNDS = 5

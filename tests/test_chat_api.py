@@ -105,11 +105,11 @@ def test_chat_rejects_more_than_20_history_messages(
     assert response.status_code == 422
 
 
-def test_agent_cannot_place_orders():
+def test_agent_tool_permissions():
     assert "place_order" not in ALLOWED_TOOLS
-    assert "cancel_order" not in ALLOWED_TOOLS
-    assert "track_order" not in ALLOWED_TOOLS
 
+    assert "track_order" in ALLOWED_TOOLS
+    assert "cancel_order" in ALLOWED_TOOLS
 
 
 def test_chat_confirmation_bypasses_agent(

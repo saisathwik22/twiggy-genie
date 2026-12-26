@@ -11,12 +11,11 @@ from app import agent_service
     "forbidden_tool",
     [
         "place_order",
-        "cancel_order",
-        "track_order",
         "get_user_data",
         "delete_database",
     ],
 )
+
 async def test_agent_blocks_unauthorized_tool(
     monkeypatch,
     forbidden_tool,
