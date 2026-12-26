@@ -672,7 +672,7 @@ async def chat_with_genie_stream(
                             )
 
                         lines.append(
-                            "\nType **Confirm order** to proceed."
+                            "\nType **Yes** or **Confirm order** to proceed."
                         )
 
                         lines.append(

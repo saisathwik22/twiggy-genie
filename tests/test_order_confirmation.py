@@ -861,3 +861,134 @@ def test_other_user_cannot_cancel_order(order_test_user):
     )
 
     assert cancelled["status"] == "CANCELLED"
+
+
+
+
+def test_chat_yes_places_order_once(order_test_user):
+    preview = preview_order(order_test_user)
+    save_pending_confirmation(order_test_user, preview)
+
+    confirmation_id = preview["confirmation_id"]
+
+    result = handle_chat_confirmation(
+        order_test_user,
+        "Yes",
+        confirmation_id,
+    )
+
+    assert result["order"]["status"] == "PLACED"
+    assert result["order"]["total"] == 300
+    assert get_pending_confirmation(order_test_user) is None
+
+    duplicate = handle_chat_confirmation(
+        order_test_user,
+        "Yes",
+        confirmation_id,
+    )
+
+    assert "order" not in duplicate
+    assert len(get_order_history(order_test_user)["orders"]) == 1
+
+
+def test_chat_yes_without_preview_is_conversational(order_test_user):
+    result = handle_chat_confirmation(
+        order_test_user,
+        "Yes",
+    )
+
+    assert result is None
+    assert get_order_history(order_test_user)["orders"] == []
+
+
+def test_chat_yes_with_incorrect_confirmation_id(order_test_user):
+    preview = preview_order(order_test_user)
+    save_pending_confirmation(order_test_user, preview)
+
+    result = handle_chat_confirmation(
+        order_test_user,
+        "Yes",
+        "incorrect-confirmation-id",
+    )
+
+    assert "does not match" in result["response"].lower()
+    assert get_order_history(order_test_user)["orders"] == []
+
+
+def test_chat_yes_requires_reviewed_confirmation_id(order_test_user):
+    preview = preview_order(order_test_user)
+    save_pending_confirmation(order_test_user, preview)
+
+    result = handle_chat_confirmation(
+        order_test_user,
+        "Yes",
+    )
+
+    assert result is None
+    assert get_pending_confirmation(order_test_user) is None
+    assert get_order_history(order_test_user)["orders"] == []
+
+
+def test_chat_yes_rejects_modified_cart(order_test_user):
+    preview = preview_order(order_test_user)
+    save_pending_confirmation(order_test_user, preview)
+
+    update_cart_item(
+        user_id=order_test_user,
+        dish_id="D_TEST",
+        quantity=2,
+    )
+
+    result = handle_chat_confirmation(
+        order_test_user,
+        "Yes",
+        preview["confirmation_id"],
+    )
+
+    assert "cart has changed" in result["response"].lower()
+    assert get_order_history(order_test_user)["orders"] == []
+
+
+def test_chat_repeated_yes_cannot_confirm_expensive_order(
+    order_test_user,
+):
+    update_cart_item(
+        user_id=order_test_user,
+        dish_id="D_TEST",
+        quantity=8,
+    )
+
+    preview = preview_order(order_test_user)
+    save_pending_confirmation(order_test_user, preview)
+
+    confirmation_id = preview["confirmation_id"]
+
+    assert preview["total"] == 2400
+
+    first = handle_chat_confirmation(
+        order_test_user,
+        "Yes",
+        confirmation_id,
+    )
+
+    assert first["awaiting_extra_confirmation"] is True
+    assert get_order_history(order_test_user)["orders"] == []
+
+    repeated = handle_chat_confirmation(
+        order_test_user,
+        "Yes",
+        confirmation_id,
+    )
+
+    assert repeated["awaiting_extra_confirmation"] is True
+    assert get_order_history(order_test_user)["orders"] == []
+
+    final = handle_chat_confirmation(
+        order_test_user,
+        "Confirm expensive order",
+        confirmation_id,
+    )
+
+    assert final["order"]["status"] == "PLACED"
+    assert final["order"]["total"] == 2400
+    assert len(get_order_history(order_test_user)["orders"]) == 1

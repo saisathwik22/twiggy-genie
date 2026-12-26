@@ -261,6 +261,8 @@ def handle_chat_confirmation(
     reviewed_confirmation_id=None,
 ):
     normalized = normalize_message(message)
+    if normalized == "yes" and reviewed_confirmation_id:
+        normalized = "confirm order"
 
     if normalized in REJECTION_MESSAGES:
         clear_pending_confirmation(user_id)
