@@ -46,6 +46,8 @@ def search_restaurants(
     min_rating=None,
     customer_latitude=None,
     customer_longitude=None,
+    max_delivery_minutes=None,
+    max_spice_level=None,
 ):
     allergens = {
         item.strip().casefold()
@@ -54,6 +56,10 @@ def search_restaurants(
 
     if diet not in {"veg", "jain", "eggetarian", "nonveg"}:
         raise ValueError("Invalid diet")
+
+    if max_spice_level is not None:
+        if not 0 <= max_spice_level <= 5:
+            raise ValueError("Spice level must be between 0 and 5.")
 
     conn = get_connection()
 
@@ -121,6 +127,10 @@ def search_restaurants(
                 dish_query += " AND price <= ?"
                 dish_params.append(max_price)
 
+            if max_spice_level is not None:
+                dish_query += " AND spice_level <= ?"
+                dish_params.append(max_spice_level)
+
             dishes = conn.execute(
                 dish_query, dish_params
             ).fetchall()
@@ -136,18 +146,28 @@ def search_restaurants(
                 if allergens.intersection(dish_allergens):
                     continue
 
+                estimated_delivery_minutes = (
+                    dish["prep_minutes"] + travel_minutes
+                    if travel_minutes is not None
+                    else None
+                )
+
+                if max_delivery_minutes is not None:
+                    if (
+                        estimated_delivery_minutes is None
+                        or estimated_delivery_minutes > max_delivery_minutes
+                    ):
+                        continue
+
                 safe_dishes.append({
                     "id": dish["id"],
                     "name": dish["name"],
                     "price": dish["price"],
                     "veg_type": dish["veg_type"],
+                    "spice_level": dish["spice_level"],
                     "rating": dish["rating"],
                     "prep_minutes": dish["prep_minutes"],
-                    "estimated_delivery_minutes": (
-                        dish["prep_minutes"] + travel_minutes
-                        if travel_minutes is not None
-                        else None
-                    ),
+                    "estimated_delivery_minutes": estimated_delivery_minutes,
                 })
 
             if not safe_dishes:

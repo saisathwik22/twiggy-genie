@@ -236,6 +236,8 @@ def get_restaurants(
     allergens: Optional[str] = None,
     max_price: Optional[float] = Query(default=None, ge=0),
     min_rating: Optional[float] = Query(default=None, ge=0, le=5),
+    max_delivery_minutes: Optional[int] = Query(default=None, ge=1),
+    max_spice_level: Optional[int] = Query(default=None, ge=0, le=5),
     user=Depends(get_current_user),
 ):
     try:
@@ -253,6 +255,8 @@ def get_restaurants(
             min_rating=min_rating,
             customer_latitude=user["latitude"],
             customer_longitude=user["longitude"],
+            max_delivery_minutes=max_delivery_minutes,
+            max_spice_level=max_spice_level,
         )
 
         return {
@@ -262,7 +266,6 @@ def get_restaurants(
 
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
-
 
 
 @app.get("/api/restaurants/{restaurant_id}/menu")
@@ -488,7 +491,7 @@ async def chat_with_genie(
             },
         }
 
-       
+
 
     except ValueError as error:
         raise HTTPException(

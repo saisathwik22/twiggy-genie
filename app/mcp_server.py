@@ -52,7 +52,13 @@ from app.menu_service import get_menu as get_menu_service
 
 @mcp.tool(
     name="search_restaurants",
-    description="Search restaurants using the authenticated user's dietary and allergen profile, with optional city, cuisine, price and rating filters."
+    description=(
+        "Search restaurants using the authenticated user's dietary "
+        "and allergen profile, with optional city, cuisine, price, "
+        "rating, maximum delivery time and maximum spice level. "
+        "Delivery-time filtering requires the user's GPS location. "
+        "Spice levels range from 0 (not spicy) to 5 (very spicy)."
+    ),
 )
 def search_restaurants_tool(
     ctx: Context,
@@ -60,8 +66,17 @@ def search_restaurants_tool(
     cuisine: str = "",
     max_price: float | None = None,
     min_rating: float | None = None,
+    max_delivery_minutes: int | None = None,
+    max_spice_level: int | None = None,
 ):
     user = get_authenticated_user(ctx)
+
+    if max_delivery_minutes is not None and max_delivery_minutes < 1:
+        raise ValueError("Maximum delivery time must be positive.")
+
+    if max_spice_level is not None:
+        if not 0 <= max_spice_level <= 5:
+            raise ValueError("Spice level must be between 0 and 5.")
 
     return search_restaurants_service(
         city=city or user["city"],
@@ -72,6 +87,8 @@ def search_restaurants_tool(
         min_rating=min_rating,
         customer_latitude=user["latitude"],
         customer_longitude=user["longitude"],
+        max_delivery_minutes=max_delivery_minutes,
+        max_spice_level=max_spice_level,
     )
 
 

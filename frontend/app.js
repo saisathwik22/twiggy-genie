@@ -716,10 +716,18 @@ async function loadRestaurants() {
         const cuisine = document.getElementById("cuisineFilter").value.trim();
         const maxPrice = document.getElementById("priceFilter").value;
         const minRating = document.getElementById("ratingFilter").value;
+        const maxDeliveryMinutes = document.getElementById("deliveryTimeFilter").value;
+        const maxSpiceLevel = document.getElementById("spiceFilter").value;
 
         if (cuisine) params.set("cuisine", cuisine);
         if (maxPrice) params.set("max_price", maxPrice);
         if (minRating) params.set("min_rating", minRating);
+        if (maxDeliveryMinutes) {
+            params.set("max_delivery_minutes", maxDeliveryMinutes);
+        }
+        if (maxSpiceLevel !== "") {
+            params.set("max_spice_level", maxSpiceLevel);
+        }
 
         const result = await apiRequest(
             `/api/restaurants?${params.toString()}`
@@ -760,6 +768,11 @@ async function loadRestaurants() {
                         <span>${escapeHTML(restaurant.price_band)} price</span>
                         <span>
                             ${restaurant.matching_dish_count} matching dishes
+                        </span>
+                        <span>
+                            🕒 ${restaurant.estimated_delivery_minutes != null
+                                ? `${Number(restaurant.estimated_delivery_minutes)} min`
+                                : "ETA unavailable"}
                         </span>
                     </div>
 
