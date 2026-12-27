@@ -229,8 +229,8 @@ Use the following demo credentials to access the live application:
 | Field | Credentials |
 |---|---|
 | Login URL | https://twiggy-genie-t035.onrender.com |
-| Email | test@demo.com |
-| Password | Testdemo2026 |
+| Email | test_demo@abc.com |
+| Password | TestDemo2026 |
 
 These credentials are intentionally provided for hackathon demonstration and evaluation purposes.
 
