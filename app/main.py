@@ -17,7 +17,8 @@ from app.cart_service import (
 
 from app.order_service import preview_order, place_order
 
-from app.database import get_connection
+from app.database import get_connection, init_db
+from app.seed import seed_database
 
 from app.menu_service import get_menu
 
@@ -70,6 +71,24 @@ mcp_app = mcp.streamable_http_app(
 # Manage MCP lifecycle through FastAPI
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    init_db()
+
+    conn = get_connection()
+
+    try:
+        restaurant_count = conn.execute(
+            "SELECT COUNT(*) FROM restaurants"
+        ).fetchone()[0]
+
+        dish_count = conn.execute(
+            "SELECT COUNT(*) FROM dishes"
+        ).fetchone()[0]
+    finally:
+        conn.close()
+
+    if restaurant_count == 0 or dish_count == 0:
+        seed_database()
+
     async with mcp_app.router.lifespan_context(mcp_app):
         simulator_task = asyncio.create_task(
             run_order_simulator()
@@ -77,6 +96,7 @@ async def lifespan(app: FastAPI):
 
         try:
             yield
+
         finally:
             simulator_task.cancel()
 

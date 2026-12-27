@@ -21,7 +21,7 @@ from app.gemini_service import client, MODEL_NAME
 
 MCP_SERVER_URL = os.getenv(
     "TWIGGY_MCP_URL",
-    "http://127.0.0.1:8000/mcp",
+    f"http://127.0.0.1:{os.getenv('PORT', '8000')}/mcp",
 )
 
 # Allow restaurant discovery, menu access and safe cart management.
