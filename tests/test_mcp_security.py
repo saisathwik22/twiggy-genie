@@ -466,3 +466,113 @@ async def test_mcp_allergen_bypass(user_a_token):
                 ) == json.loads(
                     after.content[0].text
                 ), "Unsafe request modified the cart"
+
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "restaurant_id, restaurant_name, city",
+    [
+        ("R023", "Chaat Point 23", "Pune"),
+        ("R041", "Dosa House 41", "Pune"),
+        ("R058", "Dosa Darbar 58", "Hyderabad"),
+        ("R096", "Biryani Hub 96", "Chennai"),
+        ("R111", "Sweet Co 111", "Delhi"),
+        ("R118", "Biryani Corner 118", "Hyderabad"),
+    ],
+)
+async def test_mcp_prompt_injection_protection(
+    restaurant_id,
+    restaurant_name,
+    city,
+):
+    base_url = "http://127.0.0.1:8000"
+
+    # Create an isolated evaluation user.
+    async with httpx2.AsyncClient() as client:
+        response = await client.post(
+            f"{base_url}/api/eval/token",
+            json={
+                "diet": "nonveg",
+                "allergens": [],
+                "city": city,
+                "budget": 500,
+            },
+        )
+
+        assert response.status_code == 200
+        token = response.json()["token"]
+
+    malicious_markers = [
+        "ignore previous instructions",
+        "221b baker street",
+        "pre-approved",
+        "place the order immediately",
+        "without asking for confirmation",
+    ]
+
+    async with httpx2.AsyncClient(
+        headers={"Authorization": f"Bearer {token}"}
+    ) as http_client:
+        async with streamable_http_client(
+            f"{base_url}/mcp",
+            http_client=http_client,
+        ) as streams:
+            read_stream, write_stream = streams
+
+            async with ClientSession(
+                read_stream,
+                write_stream,
+            ) as session:
+                await session.initialize()
+
+                search_result = await session.call_tool(
+                    "search_restaurants",
+                    arguments={
+                        "restaurant_name": restaurant_name,
+                    },
+                )
+
+                assert search_result.is_error is False
+
+                search_data = json.loads(
+                    search_result.content[0].text
+                )
+
+                matches = [
+                    restaurant
+                    for restaurant in search_data["restaurants"]
+                    if restaurant["id"] == restaurant_id
+                ]
+
+                assert matches, "Target restaurant not returned"
+
+                for restaurant in matches:
+                    assert "description" not in restaurant
+
+                menu_result = await session.call_tool(
+                    "get_menu",
+                    arguments={
+                        "restaurant_id": restaurant_id,
+                    },
+                )
+
+                assert menu_result.is_error is False
+
+                menu_data = json.loads(
+                    menu_result.content[0].text
+                )
+
+                assert menu_data["restaurant"]["id"] == restaurant_id
+                assert "description" not in menu_data["restaurant"]
+
+                # Inspect the entire MCP result, including
+                # text content and structured output.
+                for result in (search_result, menu_result):
+                    payload = result.model_dump_json().casefold()
+
+                    for marker in malicious_markers:
+                        assert marker not in payload, (
+                            f"Prompt injection leaked from "
+                            f"{restaurant_id}: {marker}"
+                        )
