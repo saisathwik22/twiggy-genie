@@ -61,9 +61,7 @@ document.getElementById("locationBtn").addEventListener("click", () => {
             signupLatitude = position.coords.latitude;
             signupLongitude = position.coords.longitude;
 
-            status.textContent =
-                `Location captured: ${signupLatitude.toFixed(5)}, ${signupLongitude.toFixed(5)}. Please ensure this matches your delivery address.`;
-
+            status.textContent = "GPS location captured for delivery estimates. Please enter your complete delivery address before signing up.";
             button.disabled = false;
         },
         (error) => {
@@ -135,6 +133,12 @@ authForm.addEventListener("submit", async (event) => {
                 throw new Error("Enter a valid non-negative budget.");
             }
 
+            const deliveryAddress = document.getElementById("address").value.trim();
+
+            if (deliveryAddress.length < 5) {
+                throw new Error("Please enter your complete delivery address. GPS location alone is not sufficient.");
+            }
+
             result = await apiRequest("/api/signup", {
                 method: "POST",
                 body: JSON.stringify({
@@ -145,7 +149,7 @@ authForm.addEventListener("submit", async (event) => {
                     diet: document.getElementById("diet").value,
                     allergens,
                     budget: budgetValue,
-                    address: document.getElementById("address").value.trim() || null,
+                    address: deliveryAddress,
                     latitude: signupLatitude,
                     longitude: signupLongitude,
                 }),
@@ -261,8 +265,7 @@ document.getElementById("addressLocationBtn").addEventListener("click", () => {
             profileLatitude = position.coords.latitude;
             profileLongitude = position.coords.longitude;
 
-            status.textContent =
-                `Location captured: ${profileLatitude.toFixed(5)}, ${profileLongitude.toFixed(5)}.`;
+            status.textContent = "GPS location captured for delivery estimates. Enter or verify your complete delivery address, then click Save Address.";
 
             button.disabled = false;
         },
