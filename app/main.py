@@ -1,5 +1,7 @@
 from typing import Optional
 
+from mcp.server.transport_security import TransportSecuritySettings
+
 import json
 import logging
 
@@ -65,6 +67,23 @@ logger = logging.getLogger(__name__)
 mcp_app = mcp.streamable_http_app(
     streamable_http_path="/",
     stateless_http=True,
+    transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=[
+            "127.0.0.1",
+            "127.0.0.1:*",
+            "localhost",
+            "localhost:*",
+            "twiggy-genie-t035.onrender.com",
+        ],
+        allowed_origins=[
+            "http://127.0.0.1:*",
+            "http://localhost:*",
+            "https://twiggy-genie-t035.onrender.com",
+        ],
+        validate_host=True,
+        validate_origin=True,
+    ),
 )
 
 
