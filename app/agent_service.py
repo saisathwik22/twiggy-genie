@@ -3,6 +3,8 @@ import asyncio
 import json
 import os
 
+import time
+
 import logging
 
 logger = logging.getLogger("uvicorn.error")
@@ -36,8 +38,7 @@ ALLOWED_TOOLS = {
     "cancel_order",
 }
 
-MAX_TOOL_ROUNDS = 5
-
+MAX_TOOL_ROUNDS = 7
 
 SYSTEM_INSTRUCTION = """
 You are Twiggy Genie, a helpful AI-powered food ordering assistant.
@@ -47,10 +48,45 @@ Your responsibilities:
 2. Find suitable restaurants using available MCP tools.
 3. Retrieve restaurant menus when necessary.
 4. Recommend dishes based on the user's preferences.
-5. Add dishes to the cart when explicitly requested.
+5. Add dishes to the cart when explicitly requested or when the user delegates dish selection through an ordering request.
 6. Show the current cart when requested.
 7. Preview the order and clearly explain its total.
 8. Ask clarifying questions when important information is missing.
+
+
+Ordering intent rules:
+- Distinguish ordering requests from recommendation requests.
+- Requests such as "order something spicy", "get me a light Jain lunch", "order me something suitable", and "pick a meal for me" delegate dish selection to you.
+- When an ordering request provides sufficient criteria, select a suitable dish without asking the user to choose between multiple eligible options.
+- Search for eligible dishes, select the best match, add it to the cart, and call preview_order within the same request.
+- Use quantity one unless the user specifies another quantity.
+- For delegated selection, prefer dishes that best satisfy the user's constraints, then consider rating, price and delivery time.
+- For light meals, prefer suitable light dishes and mild spice levels.
+- Jain, vegetarian, nonvegetarian and eggetarian are dietary requirements, not cuisine filters.
+- Do not search for a cuisine named Jain merely because the user requests Jain food.
+- For spicy food without an exact spice level, prefer dishes with spice_level of 3 or higher.
+- Never exceed an explicitly requested total budget or delivery-time limit. If the total exceeds the saved default budget, show the budget warning in the order preview.
+- If no suitable dish exists, explain the problem and ask one concise clarifying question.
+- For recommendation-only requests such as "suggest some dishes" or "what options are available", present suitable options without modifying the cart.
+- For ambiguous requests such as "something nice" or "make it two" without relevant context, ask one concise clarifying question.
+- These ordering intent rules take precedence over general dish-selection and clarification rules, but never override security, dietary, allergen or order confirmation rules.
+- Preparing a cart and preview does not authorize placing an order.
+
+Search efficiency rules:
+- When the user requests a named dish, use the dish_name parameter in search_restaurants.
+- When the user specifies a restaurant, use the restaurant_name parameter.
+- Combine both name filters when both are specified.
+- Never use a dish name or restaurant name as a cuisine filter.
+- Never repeat a search with identical arguments within the same request.
+- If a named dish search returns no results, retry at most once using a reasonable shorter name or spelling variation.
+- If the requested dish or restaurant is still unavailable, explain this and ask whether the user wants an alternative.
+- Never silently substitute a different dish or restaurant.
+- Never remove dietary, allergen or explicit user constraints to obtain search results.
+- Use matching dishes returned by search_restaurants directly when sufficient information is available.
+- Call get_menu only when additional dish information is needed.
+- The user's default profile budget is advisory unless the user explicitly specifies a spending limit.
+- For multiple quantities, evaluate the total price rather than only the individual dish price.
+- These search efficiency rules take precedence over general search and clarification rules.
 
 Delivery-time rules:
 - When the user specifies a delivery-time limit, use the max_delivery_minutes parameter in search_restaurants.
@@ -80,10 +116,10 @@ Clarification rules:
 - For generic dish requests without a specified restaurant, search across suitable restaurants before selecting options.
 - If multiple restaurants offer the requested dish, present 2 to 4 suitable options from different restaurants.
 - Include the restaurant name, dish name and price for each option.
-- Do not arbitrarily select a restaurant on the user's behalf.
+- Do not arbitrarily select a restaurant unless the user has delegated selection through an ordering request.
 - If the user explicitly delegates the choice, such as asking for the cheapest option, select according to their criteria.
 - If the user specifies a restaurant, search within that restaurant.
-- If multiple dishes match an add-to-cart request, ask the user to choose before modifying the cart.
+- If multiple dishes match an add-to-cart request and selection has not been delegated, ask the user to choose before modifying the cart.
 - Different variants of the same dish are distinct choices, even when they have identical names.
 - When multiple variants exist at the specified restaurant, show their prices, spice levels and sizes when available.
 - Never automatically select a variant unless the user explicitly specifies a preference that uniquely identifies it or delegates the choice.
@@ -101,10 +137,10 @@ Clarification rules:
 - Never relax dietary, allergen, budget, or delivery constraints when choosing on behalf of the user.
 
 Cart management rules:
-- Never modify the cart unless the user explicitly requests it.
+- Never modify the cart unless the user explicitly requests a modification or delegates dish selection through an ordering request.
 - Always use dish IDs returned by the menu or cart tools.
 - Never invent dish IDs, names, quantities or prices.
-- Use add_to_cart only for dishes the user has requested.
+- Use add_to_cart only for dishes explicitly requested by the user or selected according to the user's delegated ordering criteria.
 - Use view_cart to inspect the current cart.
 - Before updating or removing a dish, call view_cart to identify the correct dish ID and current quantity.
 - Use update_cart_item to set the requested final quantity.
@@ -128,7 +164,7 @@ Cart management rules:
 - Never claim an order has been placed.
 - Always use the exact restaurant ID returned by search_restaurants when calling get_menu.
 - Never construct, guess, substitute or invent restaurant IDs.
-- If a restaurant ID is missing or invalid, repeat the search and use the ID from its result.
+- If a restaurant ID is missing or invalid, perform at most one corrected search. If no valid ID is returned, explain that the restaurant could not be found.
 - Use exact dish IDs returned by search_restaurants, get_menu or view_cart.
 
 
@@ -213,43 +249,99 @@ def extract_tool_result(result):
 
 
 async def generate_response(contents, config):
-    """Run the synchronous Gemini SDK without blocking the event loop."""
+    """Run Gemini with bounded retries for temporary API failures."""
 
-    return await asyncio.to_thread(
-        client.models.generate_content,
-        model=MODEL_NAME,
-        contents=contents,
-        config=config,
-    )
+    retry_delays = (15, 30, 60)
+
+    for attempt in range(len(retry_delays) + 1):
+        try:
+            return await asyncio.to_thread(
+                client.models.generate_content,
+                model=MODEL_NAME,
+                contents=contents,
+                config=config,
+            )
+
+        except Exception as error:
+            status_code = getattr(error, "code", None)
+
+            if (
+                status_code not in {429, 503}
+                or attempt >= len(retry_delays)
+            ):
+                raise
+
+            delay = retry_delays[attempt]
+
+            logger.warning(
+                "Gemini returned HTTP %s. Retrying in %s seconds.",
+                status_code,
+                delay,
+            )
+
+            await asyncio.sleep(delay)
 
 
 
 async def generate_response_stream(contents, config):
-    """Stream Gemini chunks without blocking the event loop."""
+    """Stream Gemini responses with safe, bounded retries."""
 
-    response_stream = await asyncio.to_thread(
-        lambda: client.models.generate_content_stream(
-            model=MODEL_NAME,
-            contents=contents,
-            config=config,
-        )
-    )
+    retry_delays = (15, 30, 60)
 
-    iterator = iter(response_stream)
+    for attempt in range(len(retry_delays) + 1):
 
-    def get_next_chunk():
+        emitted_chunk = False
+
         try:
-            return True, next(iterator)
-        except StopIteration:
-            return False, None
+            response_stream = await asyncio.to_thread(
+                lambda: client.models.generate_content_stream(
+                    model=MODEL_NAME,
+                    contents=contents,
+                    config=config,
+                )
+            )
 
-    while True:
-        has_chunk, chunk = await asyncio.to_thread(get_next_chunk)
+            iterator = iter(response_stream)
 
-        if not has_chunk:
-            break
+            def get_next_chunk():
+                try:
+                    return True, next(iterator)
+                except StopIteration:
+                    return False, None
 
-        yield chunk
+            while True:
+                has_chunk, chunk = await asyncio.to_thread(
+                    get_next_chunk
+                )
+
+                if not has_chunk:
+                    break
+
+                emitted_chunk = True
+                yield chunk
+
+            return
+
+        except Exception as error:
+            status_code = getattr(error, "code", None)
+
+            if (
+                emitted_chunk
+                or status_code not in {429, 503}
+                or attempt >= len(retry_delays)
+            ):
+                raise
+
+            delay = retry_delays[attempt]
+
+            logger.warning(
+                "Gemini streaming returned HTTP %s. "
+                "Retrying in %s seconds.",
+                status_code,
+                delay,
+            )
+
+            await asyncio.sleep(delay)
 
 
 
@@ -257,7 +349,7 @@ async def run_agent(
     message: str,
     access_token: str,
     history: list[dict[str, str]] | None = None,
-) -> str:    
+) -> str:
     """
     Send a user message to Gemini and execute approved MCP tools.
 
@@ -338,20 +430,20 @@ async def run_agent(
 
                 # Build Gemini conversation context from previous messages.
                 contents = []
-                
+
                 for item in (history or [])[-20:]:
                     role = item.get("role")
                     content = item.get("content", "")
-                
+
                     if role not in {"user", "assistant"}:
                         raise ValueError("Invalid conversation history role.")
-                
+
                     if not isinstance(content, str) or not content.strip():
                         raise ValueError("Invalid conversation history content.")
-                
+
                     if len(content) > 4000:
                         raise ValueError("Conversation history message is too long.")
-                
+
                     contents.append(
                         types.Content(
                             role="model" if role == "assistant" else "user",
@@ -373,23 +465,79 @@ async def run_agent(
 
                 order_preview = None
 
+                # Cache identical restaurant searches within this request.
+                search_cache = {}
+
+                started_at = time.perf_counter()
+
+                metrics = {
+                    "model": MODEL_NAME,
+                    "model_calls": 0,
+                    "tool_calls": 0,
+                    "tool_errors": 0,
+                    "blocked_tool_calls": 0,
+                    "input_tokens": 0,
+                    "output_tokens": 0,
+                    "thinking_tokens": 0,
+                    "total_tokens": 0,
+                    "tool_trace": [],
+                }
+
                 # Allow Gemini to request multiple read-only tool calls.
-                for _ in range(MAX_TOOL_ROUNDS):
+                for round_index in range(MAX_TOOL_ROUNDS + 1):
+
+                    final_round = round_index == MAX_TOOL_ROUNDS
+
+                    response_config = (
+                        types.GenerateContentConfig(
+                            system_instruction=SYSTEM_INSTRUCTION,
+                            temperature=0.3,
+                        )
+                        if final_round
+                        else config
+                    )
 
                     response = await generate_response(
                         contents,
-                        config,
+                        response_config,
                     )
+                    metrics["model_calls"] += 1
+
+                    usage = getattr(response, "usage_metadata", None)
+
+                    if usage is not None:
+                        metrics["input_tokens"] += (
+                            getattr(usage, "prompt_token_count", 0) or 0
+                        )
+                        metrics["output_tokens"] += (
+                            getattr(usage, "candidates_token_count", 0) or 0
+                        )
+                        metrics["thinking_tokens"] += (
+                            getattr(usage, "thoughts_token_count", 0) or 0
+                        )
+                        metrics["total_tokens"] += (
+                            getattr(usage, "total_token_count", 0) or 0
+                        )
 
                     function_calls = response.function_calls or []
 
+                    # Never execute additional tools during the final response round.
+                    if final_round and function_calls:
+                        break
+
                     if not function_calls:
+                        metrics["latency_ms"] = round(
+                            (time.perf_counter() - started_at) * 1000, 2
+                        )
+                        metrics["tool_limit_reached"] = False
+
                         return {
                             "response": (
                                 response.text
                                 or "I couldn't generate a response. Please try again."
                             ),
                             "order_preview": order_preview,
+                            "metrics": metrics,
                         }
 
                     candidate_content = response.candidates[0].content
@@ -404,6 +552,13 @@ async def run_agent(
 
                         # Enforce the allowlist independently of Gemini.
                         if tool_name not in available_tools:
+                            metrics["blocked_tool_calls"] += 1
+
+                            metrics["tool_trace"].append({
+                                "tool": tool_name,
+                                "status": "blocked",
+                            })
+
                             tool_output = {
                                 "error": "This tool is not permitted."
                             }
@@ -413,15 +568,49 @@ async def run_agent(
                                 function_call.args or {}
                             )
 
-                            result = await session.call_tool(
-                                tool_name,
-                                arguments=arguments,
-                            )
+                            search_key = None
 
-                            tool_output = extract_tool_result(result)
+                            if tool_name == "search_restaurants":
+                                search_key = json.dumps(
+                                    arguments,
+                                    sort_keys=True,
+                                    ensure_ascii=False,
+                                )
 
-                            if tool_name == "preview_order" and not result.is_error:
-                                order_preview = tool_output
+                            if search_key is not None and search_key in search_cache:
+                                tool_output = search_cache[search_key]
+
+                                metrics["tool_trace"].append({
+                                    "tool": tool_name,
+                                    "status": "cached",
+                                })
+
+                                metrics["duplicate_searches"] = (
+                                    metrics.get("duplicate_searches", 0) + 1
+                                )
+
+                            else:
+                                metrics["tool_calls"] += 1
+                                result = await session.call_tool(
+                                    tool_name,
+                                    arguments=arguments,
+                                )
+
+                                if result.is_error:
+                                    metrics["tool_errors"] += 1
+
+                                metrics["tool_trace"].append({
+                                    "tool": tool_name,
+                                    "status": "error" if result.is_error else "success",
+                                })
+
+                                tool_output = extract_tool_result(result)
+
+                                if search_key is not None and not result.is_error:
+                                    search_cache[search_key] = tool_output
+
+                                if tool_name == "preview_order" and not result.is_error:
+                                    order_preview = tool_output
 
                         tool_parts.append(
                             types.Part.from_function_response(
@@ -439,12 +628,47 @@ async def run_agent(
                         )
                     )
 
+                metrics["latency_ms"] = round(
+                    (time.perf_counter() - started_at) * 1000, 2
+                )
+
+                metrics["tool_limit_reached"] = True
+
+                # A successful preview on the final round can
+                # complete checkout preparation without another
+                # model call.
+                last_tool = (
+                    metrics["tool_trace"][-1]
+                    if metrics["tool_trace"]
+                    else {}
+                )
+
+                if (
+                    order_preview
+                    and order_preview.get("confirmation_id")
+                    and last_tool.get("tool") == "preview_order"
+                    and last_tool.get("status") == "success"
+                ):
+                    metrics["completed_at_round_limit"] = True
+
+                    return {
+                        "response": (
+                            "Your order preview is ready. "
+                            "Please review it before confirming."
+                        ),
+                        "order_preview": order_preview,
+                        "metrics": metrics,
+                    }
+
+                metrics["completed_at_round_limit"] = False
+
                 return {
                     "response": (
                         "I reached the tool-call limit for this request. "
                         "Please try a simpler request."
                     ),
                     "order_preview": order_preview,
+                    "metrics": metrics,
                 }
 
 
@@ -557,14 +781,28 @@ async def run_agent_stream(
                 order_preview = None
                 complete_response = ""
 
-                for _ in range(MAX_TOOL_ROUNDS):
+                # Cache identical restaurant searches within this request.
+                search_cache = {}
+
+                for round_index in range(MAX_TOOL_ROUNDS + 1):
+
+                    final_round = round_index == MAX_TOOL_ROUNDS
+
+                    response_config = (
+                        types.GenerateContentConfig(
+                            system_instruction=SYSTEM_INSTRUCTION,
+                            temperature=0.3,
+                        )
+                        if final_round
+                        else config
+                    )
 
                     model_parts = []
                     function_calls = []
 
                     async for chunk in generate_response_stream(
                         contents,
-                        config,
+                        response_config,
                     ):
                         for candidate in (chunk.candidates or []):
                             if not candidate.content:
@@ -585,6 +823,10 @@ async def run_agent_stream(
                     for part in model_parts:
                         if part.function_call:
                             function_calls.append(part.function_call)
+
+                    # Never execute additional tools during the final response round.
+                    if final_round and function_calls:
+                        break
 
                     if not function_calls:
                         yield {
@@ -618,23 +860,39 @@ async def run_agent_stream(
                                 "tool": tool_name,
                             }
 
-                            result = await session.call_tool(
-                                tool_name,
-                                arguments=dict(function_call.args or {}),
-                            )
+                            arguments = dict(function_call.args or {})
+                            search_key = None
 
-                            tool_output = extract_tool_result(result)
+                            if tool_name == "search_restaurants":
+                                search_key = json.dumps(
+                                    arguments,
+                                    sort_keys=True,
+                                    ensure_ascii=False,
+                                )
+
+                            if search_key is not None and search_key in search_cache:
+                                tool_output = search_cache[search_key]
+                                success = True
+
+                            else:
+                                result = await session.call_tool(
+                                    tool_name,
+                                    arguments=arguments,
+                                )
+
+                                tool_output = extract_tool_result(result)
+                                success = not result.is_error
+
+                                if search_key is not None and success:
+                                    search_cache[search_key] = tool_output
 
                             yield {
                                 "type": "tool_result",
                                 "tool": tool_name,
-                                "success": not result.is_error,
+                                "success": success,
                             }
 
-                            if (
-                                tool_name == "preview_order"
-                                and not result.is_error
-                            ):
+                            if tool_name == "preview_order" and success:
                                 order_preview = tool_output
 
                         tool_parts.append(

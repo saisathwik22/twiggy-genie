@@ -1,0 +1,103 @@
+{
+  "evaluation_mode": "non_streaming_chat_api",
+  "summary": {
+    "total_intents": 1,
+    "successful_intents": 1,
+    "failed_intents": 0,
+    "execution_errors": 0,
+    "task_success_rate_percent": 100.0,
+    "intents_with_violations": 0,
+    "constraint_violations": 0,
+    "metrics_coverage": 1,
+    "total_tool_calls": 4,
+    "average_tool_calls": 4.0,
+    "total_model_calls": 5,
+    "total_tool_errors": 0,
+    "blocked_tool_calls": 0,
+    "average_chat_latency_ms": 5406.69,
+    "average_end_to_end_latency_ms": 5579.07,
+    "input_tokens": 36299,
+    "output_tokens": 156,
+    "thinking_tokens": 0,
+    "total_tokens": 36455,
+    "cost_usd": null
+  },
+  "results": [
+    {
+      "id": 16,
+      "profile": {
+        "diet": "jain",
+        "allergens": [
+          "gluten"
+        ],
+        "city": "Hyderabad"
+      },
+      "text": "jain food, gluten free",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "gluten"
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "cart_prepared": true
+      },
+      "response": "**Order preview**\n\n- Quinoa Salad (Large) × 1 — ₹405.00\n\n**Total: ₹405.00**\n\nType **Confirm order** to proceed.\nThis preview expires in 10 minutes.",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 5,
+        "tool_calls": 4,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 36299,
+        "output_tokens": 156,
+        "thinking_tokens": 0,
+        "total_tokens": 36455,
+        "tool_trace": [
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "get_menu",
+            "status": "success"
+          },
+          {
+            "tool": "add_to_cart",
+            "status": "success"
+          },
+          {
+            "tool": "preview_order",
+            "status": "success"
+          }
+        ],
+        "latency_ms": 5319.2,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 5406.69,
+      "cart": {
+        "cart_id": 58,
+        "version": 2,
+        "items": [
+          {
+            "dish_id": "D1737",
+            "dish_name": "Quinoa Salad (Large)",
+            "restaurant_id": "R070",
+            "restaurant_name": "Biryani Hub 70",
+            "unit_price": 405.0,
+            "quantity": 1,
+            "subtotal": 405.0
+          }
+        ],
+        "item_count": 1,
+        "total": 405.0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 5579.07
+    }
+  ]
+}

@@ -217,17 +217,38 @@ def login(data: LoginRequest):
 
 
 
+# Representative city-centre coordinates for simulated evaluation users.
+EVAL_CITY_COORDINATES = {
+    "bengaluru": (12.9716, 77.5946),
+    "mumbai": (19.0760, 72.8777),
+    "delhi": (28.6139, 77.2090),
+    "hyderabad": (17.3850, 78.4867),
+    "chennai": (13.0827, 80.2707),
+    "pune": (18.5204, 73.8567),
+}
+
+
 @app.post("/api/eval/token")
 def create_eval_token(data: EvalTokenRequest):
     try:
+        city = data.city.strip()
+
+        latitude, longitude = EVAL_CITY_COORDINATES.get(
+            city.lower(),
+            (None, None),
+        )
+
         result = create_user(
             name="Evaluation User",
             email=f"eval_{__import__('secrets').token_hex(12)}@twiggy.local",
             password=__import__('secrets').token_urlsafe(24),
-            city=data.city,
+            city=city,
             diet=data.diet.lower(),
             allergens=data.allergens,
             budget=data.budget,
+            address=f"Simulated evaluation delivery address, {city}",
+            latitude=latitude,
+            longitude=longitude,
         )
 
         return {"token": result["token"]}
@@ -287,17 +308,25 @@ def restaurant_menu(
     restaurant_id: str,
     diet: str = "veg",
     allergens: Optional[str] = None,
+    user=Depends(get_current_user),
 ):
     try:
-        allergen_list = (
-            [item.strip() for item in allergens.split(",") if item.strip()]
-            if allergens else []
-        )
+        allergen_list = {
+            item.strip().casefold()
+            for item in user["allergens"]
+        }
+
+        if allergens:
+            allergen_list.update(
+                item.strip().casefold()
+                for item in allergens.split(",")
+                if item.strip()
+            )
 
         result = get_menu(
             restaurant_id=restaurant_id,
-            diet=diet,
-            allergens=allergen_list,
+            diet=user["diet"],
+            allergens=list(allergen_list),
         )
 
         if result is None:
@@ -309,7 +338,10 @@ def restaurant_menu(
         return result
 
     except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))
+        raise HTTPException(
+            status_code=400,
+            detail=str(error),
+        )
 
 
 
@@ -555,6 +587,7 @@ async def chat_with_genie(
         return {
             "response": agent_result["response"],
             "order_preview": agent_result["order_preview"],
+            "metrics": agent_result.get("metrics"),
             "user": {
                 "name": user["name"],
                 "city": user["city"],
@@ -674,7 +707,6 @@ async def chat_with_genie_stream(
                         lines.append(
                             "\nType **Yes** or **Confirm order** to proceed."
                         )
-
                         lines.append(
                             "This preview expires in 10 minutes."
                         )

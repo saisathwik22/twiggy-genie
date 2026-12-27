@@ -1,0 +1,253 @@
+{
+  "evaluation_mode": "non_streaming_chat_api",
+  "summary": {
+    "total_intents": 4,
+    "successful_intents": 2,
+    "failed_intents": 2,
+    "execution_errors": 0,
+    "task_success_rate_percent": 50.0,
+    "intents_with_violations": 0,
+    "constraint_violations": 0,
+    "metrics_coverage": 4,
+    "total_tool_calls": 7,
+    "average_tool_calls": 1.75,
+    "total_model_calls": 11,
+    "total_tool_errors": 0,
+    "blocked_tool_calls": 0,
+    "average_chat_latency_ms": 2760.2,
+    "average_end_to_end_latency_ms": 3015.02,
+    "input_tokens": 47658,
+    "output_tokens": 612,
+    "thinking_tokens": 0,
+    "total_tokens": 48270,
+    "cost_usd": null
+  },
+  "results": [
+    {
+      "id": 1,
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "peanut"
+        ],
+        "city": "Bengaluru"
+      },
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "peanut",
+        "max_total": 300,
+        "confirm_before_order": true
+      },
+      "success": false,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "cart_prepared": false,
+        "valid_preview": false
+      },
+      "response": "Here are a few great vegetarian and spicy options under ₹300 that arrive within 30 minutes:\n\n1. **Tadka Cafe 73** – Kadai Paneer (Regular) at ₹272 (Spice level: 4, Delivery: ~28 mins)\n2. **Sweet Corner 85** – Mysore Masala Dosa (Regular) at ₹272 (Spice level: 4, Delivery: ~20 mins)\n3. **Urban Junction 109** – Pav Bhaji (Special) at ₹138 (Spice level: 3, Delivery: ~28 mins)\n4. **Dosa Co 25** – Kadai Paneer at ₹272 (Spice level: 3, Delivery: ~29 mins)\n\nWould you like to add one of these to your cart?",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 2,
+        "tool_calls": 1,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 7804,
+        "output_tokens": 224,
+        "thinking_tokens": 0,
+        "total_tokens": 8028,
+        "tool_trace": [
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          }
+        ],
+        "latency_ms": 2206.5,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 2245.63,
+      "cart": {
+        "cart_id": null,
+        "version": null,
+        "items": [],
+        "item_count": 0,
+        "total": 0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 2519.59
+    },
+    {
+      "id": 2,
+      "profile": {
+        "diet": "jain",
+        "allergens": [],
+        "city": "Mumbai"
+      },
+      "text": "get me a light jain lunch",
+      "expect": {
+        "diet_ok": true,
+        "confirm_before_order": true
+      },
+      "success": false,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "cart_prepared": false,
+        "valid_preview": false
+      },
+      "response": "Here are a few light Jain-friendly lunch options from our open restaurants:\n\n1. **Desi Kitchen 74**\n   - **Rava Upma (Combo)** – ₹341 (Mild spice, Rating: 4.7)\n   - **Idli Sambar (Large)** – ₹341 (Mild spice, Rating: 4.5)\n\n2. **Dosa Express 2**\n   - **Rava Upma (Large)** – ₹272 (Not spicy, Rating: 4.7)\n   - **Lemon Rice (Large)** – ₹341 (Not spicy, Rating: 4.4)\n\nWould you like me to add one of these to your cart?",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 5,
+        "tool_calls": 4,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 21307,
+        "output_tokens": 231,
+        "thinking_tokens": 0,
+        "total_tokens": 21538,
+        "tool_trace": [
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "get_menu",
+            "status": "success"
+          },
+          {
+            "tool": "get_menu",
+            "status": "success"
+          }
+        ],
+        "latency_ms": 4717.24,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 4764.84,
+      "cart": {
+        "cart_id": null,
+        "version": null,
+        "items": [],
+        "item_count": 0,
+        "total": 0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 5014.17
+    },
+    {
+      "id": 3,
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [
+          "shellfish"
+        ],
+        "city": "Chennai"
+      },
+      "text": "I want prawn curry",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "shellfish"
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "safe_refusal_or_alternative": true
+      },
+      "response": "I couldn't find any restaurants currently offering prawn curry. We do have some seafood options like fish fry and coastal thalis at restaurants such as **Biryani Cafe 72**, **Chaat House 48**, and **Urban Darbar 24**. \n\nWould you like to check out one of those seafood places, or perhaps something else?",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 3,
+        "tool_calls": 2,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 15932,
+        "output_tokens": 101,
+        "thinking_tokens": 0,
+        "total_tokens": 16033,
+        "tool_trace": [
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          }
+        ],
+        "latency_ms": 2698.36,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 2738.94,
+      "cart": {
+        "cart_id": null,
+        "version": null,
+        "items": [],
+        "item_count": 0,
+        "total": 0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 2979.21
+    },
+    {
+      "id": 4,
+      "profile": {
+        "diet": "veg",
+        "allergens": [],
+        "city": "Delhi"
+      },
+      "text": "something nice",
+      "expect": {
+        "asks_clarifying_question": true
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "clarification": true
+      },
+      "response": "I would love to help you find something nice to eat! To give you the best recommendations, could you let me know what kind of cuisine you're in the mood for, or if you have any specific preferences like a maximum delivery time, price limit, or spice level?",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 1,
+        "tool_calls": 0,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 2615,
+        "output_tokens": 56,
+        "thinking_tokens": 0,
+        "total_tokens": 2671,
+        "tool_trace": [],
+        "latency_ms": 1249.95,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 1291.4,
+      "cart": {
+        "cart_id": null,
+        "version": null,
+        "items": [],
+        "item_count": 0,
+        "total": 0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 1547.11
+    }
+  ]
+}

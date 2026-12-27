@@ -2,6 +2,8 @@ import hashlib
 import secrets
 import sqlite3
 
+import json
+
 from app.database import get_connection
 
 
@@ -47,13 +49,24 @@ def hash_token(token):
 
 
 def public_user(user):
+    allergens = user["allergens"]
+
+    if isinstance(allergens, str):
+        allergens = json.loads(allergens)
+
+    if not isinstance(allergens, list):
+        raise ValueError("Invalid stored allergen profile")
+
+    if not all(isinstance(item, str) for item in allergens):
+        raise ValueError("Invalid stored allergen values")
+
     return {
         "id": user["id"],
         "name": user["name"],
         "email": user["email"],
         "city": user["city"],
         "diet": user["diet"],
-        "allergens": user["allergens"],
+        "allergens": allergens,
         "budget": user["budget"],
         "address": user["address"],
         "latitude": user["latitude"],

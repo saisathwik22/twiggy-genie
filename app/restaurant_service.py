@@ -48,6 +48,8 @@ def search_restaurants(
     customer_longitude=None,
     max_delivery_minutes=None,
     max_spice_level=None,
+    restaurant_name=None,
+    dish_name=None,
 ):
     allergens = {
         item.strip().casefold()
@@ -74,6 +76,10 @@ def search_restaurants(
         if cuisine:
             query += " AND LOWER(cuisine) LIKE LOWER(?)"
             params.append(f"%{cuisine}%")
+
+        if restaurant_name and restaurant_name.strip():
+            query += " AND LOWER(name) LIKE LOWER(?)"
+            params.append(f"%{restaurant_name.strip()}%")
 
         if min_rating is not None:
             query += " AND rating >= ?"
@@ -112,6 +118,9 @@ def search_restaurants(
                 WHERE restaurant_id = ?
             """
             dish_params = [restaurant["id"]]
+            if dish_name and dish_name.strip():
+                dish_query += " AND LOWER(name) LIKE LOWER(?)"
+                dish_params.append(f"%{dish_name.strip()}%")
 
             if diet == "veg":
                 dish_query += " AND veg_type = 'veg'"

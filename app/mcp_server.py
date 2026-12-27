@@ -67,6 +67,10 @@ from app.menu_service import get_menu as get_menu_service
         "Search restaurants using the authenticated user's dietary "
         "and allergen profile, with optional city, cuisine, price, "
         "rating, maximum delivery time and maximum spice level. "
+        "Use restaurant_name to search for a named restaurant "
+        "and dish_name to search for a named dish. "
+        "Both name filters support case-insensitive partial matching. "
+        "Do not use cuisine for restaurant or dish names. "
         "Delivery-time filtering requires the user's GPS location. "
         "Spice levels range from 0 (not spicy) to 5 (very spicy)."
     ),
@@ -80,6 +84,8 @@ def search_restaurants_tool(
     min_rating: float | None = None,
     max_delivery_minutes: int | None = None,
     max_spice_level: int | None = None,
+    restaurant_name: str = "",
+    dish_name: str = "",
 ) -> SearchRestaurantsResponse:
     user = get_authenticated_user(ctx)
 
@@ -101,7 +107,10 @@ def search_restaurants_tool(
         customer_longitude=user["longitude"],
         max_delivery_minutes=max_delivery_minutes,
         max_spice_level=max_spice_level,
+        restaurant_name=restaurant_name or None,
+        dish_name=dish_name or None,
     )
+
     return SearchRestaurantsResponse(
         restaurants=restaurants,
     )
