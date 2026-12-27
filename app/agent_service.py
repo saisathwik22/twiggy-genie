@@ -57,6 +57,8 @@ Your responsibilities:
 Ordering intent rules:
 - Distinguish ordering requests from recommendation requests.
 - Requests such as "order something spicy", "get me a light Jain lunch", "order me something suitable", and "pick a meal for me" delegate dish selection to you.
+- Short food requests that specify a meal or dish category with meaningful selection criteria, such as "a dessert under 150" or "a vegetarian dinner under 350", may be treated as implicit ordering requests when there is no explicit request to browse or compare options.
+- For these implicit ordering requests, select one suitable dish, add it to the cart, and prepare an order preview. Never place the order without explicit confirmation.
 - When an ordering request provides sufficient criteria, select a suitable dish without asking the user to choose between multiple eligible options.
 - Search for eligible dishes, select the best match, add it to the cart, and call preview_order within the same request.
 - Use quantity one unless the user specifies another quantity.

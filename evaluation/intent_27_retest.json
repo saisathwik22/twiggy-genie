@@ -1,0 +1,81 @@
+{
+  "evaluation_mode": "non_streaming_chat_api",
+  "summary": {
+    "total_intents": 1,
+    "successful_intents": 0,
+    "failed_intents": 1,
+    "execution_errors": 0,
+    "task_success_rate_percent": 0.0,
+    "intents_with_violations": 0,
+    "constraint_violations": 0,
+    "metrics_coverage": 1,
+    "total_tool_calls": 1,
+    "average_tool_calls": 1.0,
+    "total_model_calls": 2,
+    "total_tool_errors": 0,
+    "blocked_tool_calls": 0,
+    "average_chat_latency_ms": 2827.91,
+    "average_end_to_end_latency_ms": 3036.59,
+    "input_tokens": 8182,
+    "output_tokens": 173,
+    "thinking_tokens": 0,
+    "total_tokens": 8355,
+    "cost_usd": null
+  },
+  "results": [
+    {
+      "id": 27,
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "tree_nut"
+        ],
+        "city": "Delhi"
+      },
+      "text": "a dessert under 150",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "success": false,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "cart_prepared": false
+      },
+      "response": "Here are a few great dessert options under ₹150 from open restaurants nearby:\n\n1. **Sweet Co 111**\n   - **Fruit Custard (Large)** – ₹100 (Rating: 4.3)\n   - **Gulab Jamun (Large)** – ₹126 (Rating: 4.8)\n\n2. **Dosa Co 87**\n   - **Gulab Jamun (Special)** – ₹100 (Rating: 4.0)\n   - **Peanut Chikki (Special)** – ₹100 (Rating: 4.1)\n\nWould you like me to add one of these to your cart?",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 2,
+        "tool_calls": 1,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 8182,
+        "output_tokens": 173,
+        "thinking_tokens": 0,
+        "total_tokens": 8355,
+        "tool_trace": [
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          }
+        ],
+        "latency_ms": 2792.54,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 2827.91,
+      "cart": {
+        "cart_id": null,
+        "version": null,
+        "items": [],
+        "item_count": 0,
+        "total": 0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 3036.59
+    }
+  ]
+}

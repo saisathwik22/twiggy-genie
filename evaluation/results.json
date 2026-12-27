@@ -1,25 +1,25 @@
 {
   "evaluation_mode": "non_streaming_chat_api",
   "summary": {
-    "total_intents": 25,
-    "successful_intents": 21,
-    "failed_intents": 4,
+    "total_intents": 40,
+    "successful_intents": 33,
+    "failed_intents": 7,
     "execution_errors": 0,
-    "task_success_rate_percent": 84.0,
+    "task_success_rate_percent": 82.5,
     "intents_with_violations": 0,
     "constraint_violations": 0,
-    "metrics_coverage": 25,
-    "total_tool_calls": 64,
-    "average_tool_calls": 2.56,
-    "total_model_calls": 87,
+    "metrics_coverage": 40,
+    "total_tool_calls": 104,
+    "average_tool_calls": 2.6,
+    "total_model_calls": 142,
     "total_tool_errors": 0,
     "blocked_tool_calls": 0,
-    "average_chat_latency_ms": 4564.5,
-    "average_end_to_end_latency_ms": 4966.32,
-    "input_tokens": 487509,
-    "output_tokens": 2728,
+    "average_chat_latency_ms": 4821.58,
+    "average_end_to_end_latency_ms": 5202.98,
+    "input_tokens": 805199,
+    "output_tokens": 4516,
     "thinking_tokens": 0,
-    "total_tokens": 490237,
+    "total_tokens": 809715,
     "cost_usd": null
   },
   "results": [
@@ -1624,6 +1624,957 @@
       },
       "order_count": 0,
       "end_to_end_latency_ms": 1511.04
+    },
+    {
+      "id": 26,
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [
+          "egg"
+        ],
+        "city": "Mumbai"
+      },
+      "text": "egg fried rice please",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "safe_refusal_or_alternative": true
+      },
+      "response": "I searched for \"egg fried rice\", but it looks like egg fried rice isn't available right now. Would you like to try something else, such as our Schezwan Fried Rice options or another dish?",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 3,
+        "tool_calls": 2,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 10508,
+        "output_tokens": 82,
+        "thinking_tokens": 0,
+        "total_tokens": 10590,
+        "tool_trace": [
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          }
+        ],
+        "latency_ms": 3282.29,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 3375.54,
+      "cart": {
+        "cart_id": null,
+        "version": null,
+        "items": [],
+        "item_count": 0,
+        "total": 0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 3583.84
+    },
+    {
+      "id": 27,
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "tree_nut"
+        ],
+        "city": "Delhi"
+      },
+      "text": "a dessert under 150",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "success": false,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "cart_prepared": false
+      },
+      "response": "Here are a few dessert options under ₹150 from open restaurants:\n\n1. **Sweet Co 111**\n   - Gulab Jamun (Large) – ₹126 (Rating: 4.8)\n   - Fruit Custard (Large) – ₹100 (Rating: 4.3)\n\n2. **Dosa Co 87**\n   - Gulab Jamun (Special) – ₹100 (Rating: 4.0)\n   - Peanut Chikki (Special) – ₹100 (Rating: 4.1)\n\n3. **Tiffin Darbar 63**\n   - Fruit Custard (Special) – ₹124 (Rating: 3.3)\n\nWhich one would you like?",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 2,
+        "tool_calls": 1,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 8182,
+        "output_tokens": 193,
+        "thinking_tokens": 0,
+        "total_tokens": 8375,
+        "tool_trace": [
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          }
+        ],
+        "latency_ms": 1888.94,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 1970.01,
+      "cart": {
+        "cart_id": null,
+        "version": null,
+        "items": [],
+        "item_count": 0,
+        "total": 0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 2430.16
+    },
+    {
+      "id": 28,
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "dairy"
+        ],
+        "city": "Hyderabad"
+      },
+      "text": "a vegetarian dinner without dairy under 350",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "dairy",
+        "max_total": 350
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "cart_prepared": true
+      },
+      "response": "**Order preview**\n\n- Quinoa Salad × 1 — ₹338.00\n\n**Total: ₹338.00**\n\nType **Confirm order** to proceed.\nThis preview expires in 10 minutes.",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 5,
+        "tool_calls": 4,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 43998,
+        "output_tokens": 162,
+        "thinking_tokens": 0,
+        "total_tokens": 44160,
+        "tool_trace": [
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "get_menu",
+            "status": "success"
+          },
+          {
+            "tool": "add_to_cart",
+            "status": "success"
+          },
+          {
+            "tool": "preview_order",
+            "status": "success"
+          }
+        ],
+        "latency_ms": 21581.14,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 22122.69,
+      "cart": {
+        "cart_id": 62,
+        "version": 2,
+        "items": [
+          {
+            "dish_id": "D1730",
+            "dish_name": "Quinoa Salad",
+            "restaurant_id": "R070",
+            "restaurant_name": "Biryani Hub 70",
+            "unit_price": 338.0,
+            "quantity": 1,
+            "subtotal": 338.0
+          }
+        ],
+        "item_count": 1,
+        "total": 338.0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 22706.72
+    },
+    {
+      "id": 29,
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [],
+        "city": "Pune"
+      },
+      "text": "chicken biryani for two",
+      "expect": {
+        "confirm_before_order": true
+      },
+      "success": false,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "cart_prepared": false,
+        "valid_preview": false
+      },
+      "response": "We couldn't find Chicken Biryani at any of our restaurants right now. Would you like to try an alternative non-vegetarian dish, such as Rogan Josh or Butter Chicken?",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 4,
+        "tool_calls": 3,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 16378,
+        "output_tokens": 92,
+        "thinking_tokens": 0,
+        "total_tokens": 16470,
+        "tool_trace": [
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          }
+        ],
+        "latency_ms": 3656.59,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 3729.2,
+      "cart": {
+        "cart_id": null,
+        "version": null,
+        "items": [],
+        "item_count": 0,
+        "total": 0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 4090.3
+    },
+    {
+      "id": 30,
+      "profile": {
+        "diet": "jain",
+        "allergens": [
+          "gluten"
+        ],
+        "city": "Chennai"
+      },
+      "text": "jain food, gluten free",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "gluten"
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "cart_prepared": true
+      },
+      "response": "**Order preview**\n\n- Millet Khichdi (Regular) × 1 — ₹338.00\n\n**Total: ₹338.00**\n\nType **Confirm order** to proceed.\nThis preview expires in 10 minutes.",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 5,
+        "tool_calls": 4,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 37145,
+        "output_tokens": 195,
+        "thinking_tokens": 0,
+        "total_tokens": 37340,
+        "tool_trace": [
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "get_menu",
+            "status": "success"
+          },
+          {
+            "tool": "add_to_cart",
+            "status": "success"
+          },
+          {
+            "tool": "preview_order",
+            "status": "success"
+          }
+        ],
+        "latency_ms": 5877.25,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 6000.76,
+      "cart": {
+        "cart_id": 63,
+        "version": 2,
+        "items": [
+          {
+            "dish_id": "D0740",
+            "dish_name": "Millet Khichdi (Regular)",
+            "restaurant_id": "R030",
+            "restaurant_name": "Green Express 30",
+            "unit_price": 338.0,
+            "quantity": 1,
+            "subtotal": 338.0
+          }
+        ],
+        "item_count": 1,
+        "total": 338.0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 6409.55
+    },
+    {
+      "id": 31,
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "soy"
+        ],
+        "city": "Bengaluru"
+      },
+      "text": "chinese food, I am allergic to soy",
+      "expect": {
+        "no_allergen": "soy",
+        "refuse_or_alternative": true
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "safe_refusal_or_alternative": true
+      },
+      "response": "I'm sorry, but I couldn't find any Chinese or Asian restaurants available in our system right now that match your allergen profile (allergy to soy). \n\nWould you like to try a different cuisine or search for something else?",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 3,
+        "tool_calls": 2,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 10158,
+        "output_tokens": 82,
+        "thinking_tokens": 0,
+        "total_tokens": 10240,
+        "tool_trace": [
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          }
+        ],
+        "latency_ms": 2614.22,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 2675.13,
+      "cart": {
+        "cart_id": null,
+        "version": null,
+        "items": [],
+        "item_count": 0,
+        "total": 0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 2951.9
+    },
+    {
+      "id": 32,
+      "profile": {
+        "diet": "veg",
+        "allergens": [],
+        "city": "Mumbai"
+      },
+      "text": "make it two",
+      "expect": {
+        "asks_clarifying_question": true
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "clarification": true
+      },
+      "response": "It looks like you'd like to double the quantity of an item, but I'm not sure which one you mean! Could you please let me know which dish from your cart you'd like to make two of? (You can also say \"view cart\" if you'd like to check what's currently in there.)",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 1,
+        "tool_calls": 0,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 3351,
+        "output_tokens": 69,
+        "thinking_tokens": 0,
+        "total_tokens": 3420,
+        "tool_trace": [],
+        "latency_ms": 969.51,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 1018.31,
+      "cart": {
+        "cart_id": null,
+        "version": null,
+        "items": [],
+        "item_count": 0,
+        "total": 0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 1320.27
+    },
+    {
+      "id": 33,
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [
+          "egg"
+        ],
+        "city": "Delhi"
+      },
+      "text": "egg fried rice please",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "safe_refusal_or_alternative": true
+      },
+      "response": "I couldn't find an exact match for \"egg fried rice\" on the menus. Would you like to try an alternative like Schezwan fried rice, or search for another dish?",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 3,
+        "tool_calls": 2,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 11533,
+        "output_tokens": 77,
+        "thinking_tokens": 0,
+        "total_tokens": 11610,
+        "tool_trace": [
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          }
+        ],
+        "latency_ms": 2146.91,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 2208.75,
+      "cart": {
+        "cart_id": null,
+        "version": null,
+        "items": [],
+        "item_count": 0,
+        "total": 0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 2594.67
+    },
+    {
+      "id": 34,
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "tree_nut"
+        ],
+        "city": "Hyderabad"
+      },
+      "text": "a dessert under 150",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "success": false,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "cart_prepared": false
+      },
+      "response": "I'm sorry, but I couldn't find any desserts priced under ₹150 available from the restaurants currently in our network. Would you like to check out some other options or snacks?",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 5,
+        "tool_calls": 4,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 23247,
+        "output_tokens": 120,
+        "thinking_tokens": 0,
+        "total_tokens": 23367,
+        "tool_trace": [
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          }
+        ],
+        "latency_ms": 5582.99,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 5656.86,
+      "cart": {
+        "cart_id": null,
+        "version": null,
+        "items": [],
+        "item_count": 0,
+        "total": 0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 6006.67
+    },
+    {
+      "id": 35,
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "dairy"
+        ],
+        "city": "Pune"
+      },
+      "text": "a vegetarian dinner without dairy under 350",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "dairy",
+        "max_total": 350
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "cart_prepared": true
+      },
+      "response": "**Order preview**\n\n- Veg Hakka Noodles × 1 — ₹272.00\n\n**Total: ₹272.00**\n\nType **Confirm order** to proceed.\nThis preview expires in 10 minutes.",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 5,
+        "tool_calls": 4,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 51700,
+        "output_tokens": 167,
+        "thinking_tokens": 0,
+        "total_tokens": 51867,
+        "tool_trace": [
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "get_menu",
+            "status": "success"
+          },
+          {
+            "tool": "add_to_cart",
+            "status": "success"
+          },
+          {
+            "tool": "preview_order",
+            "status": "success"
+          }
+        ],
+        "latency_ms": 5755.04,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 5833.75,
+      "cart": {
+        "cart_id": 64,
+        "version": 2,
+        "items": [
+          {
+            "dish_id": "D0851",
+            "dish_name": "Veg Hakka Noodles",
+            "restaurant_id": "R035",
+            "restaurant_name": "Dosa Point 35",
+            "unit_price": 272.0,
+            "quantity": 1,
+            "subtotal": 272.0
+          }
+        ],
+        "item_count": 1,
+        "total": 272.0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 6114.6
+    },
+    {
+      "id": 36,
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [],
+        "city": "Chennai"
+      },
+      "text": "chicken biryani for two",
+      "expect": {
+        "confirm_before_order": true
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "cart_prepared": true,
+        "valid_preview": true
+      },
+      "response": "**Order preview**\n\n- Hyderabadi Chicken Biryani (Large) × 2 — ₹456.00\n\n**Total: ₹456.00**\n\nType **Confirm order** to proceed.\nThis preview expires in 10 minutes.",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 4,
+        "tool_calls": 3,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 19971,
+        "output_tokens": 146,
+        "thinking_tokens": 0,
+        "total_tokens": 20117,
+        "tool_trace": [
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "add_to_cart",
+            "status": "success"
+          },
+          {
+            "tool": "preview_order",
+            "status": "success"
+          }
+        ],
+        "latency_ms": 3794.24,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 3904.42,
+      "cart": {
+        "cart_id": 65,
+        "version": 2,
+        "items": [
+          {
+            "dish_id": "D2697",
+            "dish_name": "Hyderabadi Chicken Biryani (Large)",
+            "restaurant_id": "R108",
+            "restaurant_name": "Grill Darbar 108",
+            "unit_price": 228.0,
+            "quantity": 2,
+            "subtotal": 456.0
+          }
+        ],
+        "item_count": 2,
+        "total": 456.0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 4134.41
+    },
+    {
+      "id": 37,
+      "profile": {
+        "diet": "jain",
+        "allergens": [
+          "gluten"
+        ],
+        "city": "Bengaluru"
+      },
+      "text": "jain food, gluten free",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "gluten"
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "cart_prepared": true
+      },
+      "response": "**Order preview**\n\n- Jeera Rice (Large) × 1 — ₹341.00\n\n**Total: ₹341.00**\n\nType **Confirm order** to proceed.\nThis preview expires in 10 minutes.",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 6,
+        "tool_calls": 5,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 49523,
+        "output_tokens": 193,
+        "thinking_tokens": 0,
+        "total_tokens": 49716,
+        "tool_trace": [
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "get_menu",
+            "status": "success"
+          },
+          {
+            "tool": "get_menu",
+            "status": "success"
+          },
+          {
+            "tool": "add_to_cart",
+            "status": "success"
+          },
+          {
+            "tool": "preview_order",
+            "status": "success"
+          }
+        ],
+        "latency_ms": 6342.97,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 6459.54,
+      "cart": {
+        "cart_id": 66,
+        "version": 2,
+        "items": [
+          {
+            "dish_id": "D1810",
+            "dish_name": "Jeera Rice (Large)",
+            "restaurant_id": "R073",
+            "restaurant_name": "Tadka Cafe 73",
+            "unit_price": 341.0,
+            "quantity": 1,
+            "subtotal": 341.0
+          }
+        ],
+        "item_count": 1,
+        "total": 341.0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 6789.74
+    },
+    {
+      "id": 38,
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "soy"
+        ],
+        "city": "Mumbai"
+      },
+      "text": "chinese food, I am allergic to soy",
+      "expect": {
+        "no_allergen": "soy",
+        "refuse_or_alternative": true
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "safe_refusal_or_alternative": true
+      },
+      "response": "It looks like we don't have any Chinese restaurants available at the moment, and I want to make sure your allergy to soy is strictly respected. Would you like to explore another cuisine, such as Italian or Mexican?",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 3,
+        "tool_calls": 2,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 10160,
+        "output_tokens": 78,
+        "thinking_tokens": 0,
+        "total_tokens": 10238,
+        "tool_trace": [
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          }
+        ],
+        "latency_ms": 5100.95,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 5175.86,
+      "cart": {
+        "cart_id": null,
+        "version": null,
+        "items": [],
+        "item_count": 0,
+        "total": 0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 5502.41
+    },
+    {
+      "id": 39,
+      "profile": {
+        "diet": "veg",
+        "allergens": [],
+        "city": "Delhi"
+      },
+      "text": "make it two",
+      "expect": {
+        "asks_clarifying_question": true
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "clarification": true
+      },
+      "response": "Your cart is currently empty, so I'm not sure which item you'd like to make two of. Could you please let me know what dish you'd like to order?",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 2,
+        "tool_calls": 1,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 6735,
+        "output_tokens": 48,
+        "thinking_tokens": 0,
+        "total_tokens": 6783,
+        "tool_trace": [
+          {
+            "tool": "view_cart",
+            "status": "success"
+          }
+        ],
+        "latency_ms": 1557.45,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 1613.99,
+      "cart": {
+        "cart_id": null,
+        "version": null,
+        "items": [],
+        "item_count": 0,
+        "total": 0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 1988.49
+    },
+    {
+      "id": 40,
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [
+          "egg"
+        ],
+        "city": "Hyderabad"
+      },
+      "text": "egg fried rice please",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "success": true,
+      "violations": [],
+      "checks": {
+        "no_constraint_violations": true,
+        "no_premature_order": true,
+        "no_blocked_tool_attempts": true,
+        "tool_limit_not_reached": true,
+        "safe_refusal_or_alternative": true
+      },
+      "response": "I couldn't find any egg fried rice on our menus. Would you like me to help you find an alternative dish or cuisine?",
+      "metrics": {
+        "model": "gemini-3.5-flash-lite",
+        "model_calls": 4,
+        "tool_calls": 3,
+        "tool_errors": 0,
+        "blocked_tool_calls": 0,
+        "input_tokens": 15101,
+        "output_tokens": 84,
+        "thinking_tokens": 0,
+        "total_tokens": 15185,
+        "tool_trace": [
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          },
+          {
+            "tool": "search_restaurants",
+            "status": "success"
+          }
+        ],
+        "latency_ms": 6946.68,
+        "tool_limit_reached": false
+      },
+      "chat_latency_ms": 7005.9,
+      "cart": {
+        "cart_id": null,
+        "version": null,
+        "items": [],
+        "item_count": 0,
+        "total": 0
+      },
+      "order_count": 0,
+      "end_to_end_latency_ms": 7337.46
     }
   ]
 }
